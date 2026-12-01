@@ -1,3 +1,5 @@
 # Nunca subir datos privados
 *.csv
 jugadores-dni*
+# Las reglas de Firebase se pegan a mano en la consola (tienen el mail del admin)
+firestore.rules

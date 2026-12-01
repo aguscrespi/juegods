@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranking · Dar Salud en la Calle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,500;0,700;0,800;0,900;1,700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{ color-scheme:dark; --night:#001A57; --panel:#00288A; --panel2:#0A3AAE; --line:#2F5FD6; --blue:#0032A1; --text:#fff; --muted:#B9CCFF; --gold:#FEC329; --mint:#00EDCF; --sky:#01C3FF; --pink:#F1AAFA;
+  --display:Figtree, system-ui, sans-serif; --mono:"IBM Plex Mono", ui-monospace, Menlo, monospace; }
+*{box-sizing:border-box} html,body{height:100%}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%, #0a3aae 0%, var(--night) 60%);color:var(--text);font-family:var(--display)}
+.wrap{max-width:1600px;margin:0 auto;padding:clamp(14px,2.4vw,36px);display:grid;grid-template-columns:1fr 280px;gap:28px;min-height:100%}
+@media (max-width:1000px){ .wrap{grid-template-columns:1fr} .side{order:-1;display:grid!important;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))} }
+.live{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;color:var(--mint);letter-spacing:.12em;text-transform:uppercase;margin-bottom:8px}
+.live i{width:10px;height:10px;border-radius:50%;background:#ff4d6d;animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.25}}
+header h1{margin:0 0 20px;font-size:clamp(30px,4vw,60px);font-weight:900;line-height:1;letter-spacing:-.02em}
+header h1 em{color:var(--mint);font-style:italic}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media (max-width:760px){ .cols{grid-template-columns:1fr} }
+.col h2{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 12px;font-size:clamp(22px,2.2vw,34px);font-weight:900}
+.col h2 small{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.1em}
+.col.facil h2 span{color:var(--mint)} .col.dificil h2 span{color:var(--pink)}
+.podio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;align-items:end}
+.pod{border-radius:16px;padding:14px 8px;text-align:center;overflow:hidden}
+.pod.p1{background:linear-gradient(180deg,#FEC329,#e8a90f);color:#2a1d00;padding-block:24px}
+.pod.p2{background:linear-gradient(180deg,#dfe7f5,#b8c6de);color:#0b1f4d}
+.pod.p3{background:linear-gradient(180deg,#f0b48a,#cf8a5c);color:#3a1a05}
+.pod .pos{font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.12em}
+.pod .nm{font-size:clamp(15px,1.5vw,24px);font-weight:900;margin:6px 0;line-height:1.1;overflow-wrap:anywhere}
+.pod .tm{font-family:var(--mono);font-size:clamp(20px,2.2vw,34px);font-weight:600;font-variant-numeric:tabular-nums}
+.pod.empty{opacity:.35}
+table{width:100%;border-collapse:collapse}
+td{padding:9px 10px;border-bottom:1px solid rgba(185,204,255,.15);font-size:clamp(14px,1.2vw,19px)}
+td.n{font-family:var(--mono);color:var(--muted);width:48px}
+td.t{font-family:var(--mono);text-align:right;color:var(--gold);font-weight:600;font-variant-numeric:tabular-nums}
+tr.new td{animation:flash 3s}
+@keyframes flash{0%,40%{background:rgba(0,237,207,.28)}100%{background:transparent}}
+.msg{color:var(--muted);text-align:center;padding:24px 0;margin:0}
+.msg[hidden]{display:none}
+.side{display:flex;flex-direction:column;gap:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.box .k{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+.box .v{font-family:var(--mono);font-size:38px;font-weight:600;color:var(--mint)}
+#qr{background:#fff;border-radius:12px;padding:12px;display:flex;justify-content:center;margin-top:10px}
+#qr img,#qr canvas{max-width:100%;height:auto}
+.url{font-family:var(--mono);font-size:12px;color:var(--muted);word-break:break-all;margin-top:8px}
+.last{font-size:15px;line-height:1.4}
+.hint{font-size:13px;color:var(--muted);line-height:1.5;margin:0}
+.fase{display:inline-block;margin-left:10px;background:var(--gold);color:var(--blue);border-radius:999px;padding:3px 10px;font-weight:900;letter-spacing:.08em}
+.fase[hidden]{display:none}
+.err{color:#ffb3c2}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main>
+    <div class="live"><i></i>En vivo<span class="fase" id="fase" hidden>BETA</span></div>
+    <header><h1>Ranking <em>Dar Salud en la Calle</em></h1></header>
+    <p class="msg err" id="err" hidden></p>
+    <div class="cols">
+      <section class="col facil"><h2><span>🚐 Modo Fácil</span><small id="n-facil">0 jugadores</small></h2><div class="podio" id="pod-facil"></div><table><tbody id="lis-facil"></tbody></table><p class="msg" id="msg-facil">Esperando las primeras partidas…</p></section>
+      <section class="col dificil"><h2><span>🏁 Modo Difícil</span><small id="n-dificil">0 jugadores</small></h2><div class="podio" id="pod-dificil"></div><table><tbody id="lis-dificil"></tbody></table><p class="msg" id="msg-dificil">Esperando las primeras partidas…</p></section>
+    </div>
+  </main>
+  <aside class="side">
+    <div class="box"><div class="k">¡Escaneá y jugá!</div><div id="qr"></div><div class="url" id="url"></div></div>
+    <div class="box"><div class="k">Jugaron</div><div class="v" id="count">0</div></div>
+    <div class="box"><div class="k">Último en llegar</div><div class="last" id="last">—</div></div>
+    <p class="hint">Gana el menor <b>tiempo final</b>: tiempo real + 0,5 s por cada punto no logrado en los juegos + 5 s por cada choque.</p>
+  </aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const fmt=t=>{ t=Math.max(0,t); const m=Math.floor(t/60), r=Math.floor(t%60), d=Math.floor((t%1)*10); return m+':'+String(r).padStart(2,'0')+'.'+d; };   // igual que en el juego
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gameUrl=new URL('./',location.href).href; $('#url').textContent=gameUrl;
+try{ new QRCode($('#qr'),{text:gameUrl,width:220,height:220,colorDark:'#0032A1',colorLight:'#ffffff'}); }catch(e){}
+const MAXP=400, PENAL=0.5, CHOQUE=5;
+let prev=new Set();
+function calc(r){ if(!r.t1||!r.t0) return null; const real=(r.t1.toMillis()-r.t0.toMillis())/1000;
+  return {...r, real, final: real + (MAXP-(r.puntos||0))*PENAL + (r.choques||0)*CHOQUE}; }
+function renderCol(modo,rows){
+  $('#n-'+modo).textContent=rows.length+(rows.length===1?' jugador':' jugadores');
+  $('#msg-'+modo).hidden=rows.length>0;
+  const P=$('#pod-'+modo); P.innerHTML='';
+  [1,0,2].forEach(i=>{ const r=rows[i]; const d=document.createElement('div'); d.className='pod p'+(i+1)+(r?'':' empty');
+    d.innerHTML=`<div class="pos">${i+1}° PUESTO</div><div class="nm">${r?esc(r.nombre):'—'}</div><div class="tm">${r?fmt(r.final):'--:--'}</div>`; P.append(d); });
+  const L=$('#lis-'+modo); L.innerHTML='';
+  rows.slice(3,15).forEach((r,j)=>{ const tr=document.createElement('tr'); if(prev.size&&!prev.has(r.id)) tr.className='new';
+    tr.innerHTML=`<td class="n">${j+4}°</td><td>${esc(r.nombre)}</td><td class="t">${fmt(r.final)}</td>`; L.append(tr); });
+}
+function render(all,beta){
+  let rows=all.map(calc).filter(Boolean);
+  if(beta){ const best={}; rows.forEach(r=>{ const k=(r.jid||r.nombre)+'|'+r.modo; if(!best[k]||r.final<best[k].final) best[k]=r; }); rows=Object.values(best); }   // en la beta: el mejor tiempo de cada uno por modo
+  rows.sort((a,b)=>a.final-b.final || (a.t1.toMillis()-b.t1.toMillis()));
+  const F=rows.filter(r=>r.modo==='facil'), D=rows.filter(r=>r.modo==='dificil');
+  renderCol('facil',F); renderCol('dificil',D);
+  $('#count').textContent=rows.length;
+  const newest=[...rows].sort((a,b)=>b.t1.toMillis()-a.t1.toMillis())[0];
+  if(newest){ const lista=newest.modo==='facil'?F:D; $('#last').innerHTML=`<b>${esc(newest.nombre)}</b><br>${fmt(newest.final)} · ${newest.modo==='facil'?'Fácil':'Difícil'} · puesto ${lista.indexOf(newest)+1}°`; } else $('#last').textContent='—';
+  prev=new Set(rows.map(r=>r.id));
+}
+function showErr(m){ $('#err').hidden=false; $('#err').textContent=m; }
+try{
+  if(!window.firebaseConfig||String(firebaseConfig.projectId).includes('PEGAR')) throw new Error('Falta configurar firebase-config.js');
+  firebase.initializeApp(firebaseConfig); const db=firebase.firestore(); let off=null, fase=null;
+  db.collection('config').doc('estado').onSnapshot(sn=>{ const f= sn.exists&&sn.data().fase==='fiesta'? 'fiesta' : 'beta'; if(f===fase) return; fase=f; $('#fase').hidden= f!=='beta'; prev=new Set();
+    if(off) off(); off=db.collection(f==='fiesta'?'ranking_calle':'ranking_calle_beta').onSnapshot(snap=>{ $('#err').hidden=true; render(snap.docs.map(d=>({id:d.id,...d.data()})), f==='beta'); }, e=>showErr('Error leyendo el ranking: '+e.message)); },
+    e=>showErr('Error leyendo la etapa: '+e.message));
+}catch(e){ showErr(e.message); render([],false); }
+</script>
+</body>
+</html>

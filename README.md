@@ -4,5 +4,10 @@ Juego de la fiesta de fin de año de Dar Salud (Internación Domiciliaria): mane
 
 Se juega desde el celular, en vertical: https://aguscrespi.github.io/juegods/
 
-- `index.html`: el juego completo (three.js r128).
+Ranking en vivo para proyectar (dos podios, Fácil y Difícil): https://aguscrespi.github.io/juegods/ranking-calle.html
+
+- `index.html`: el juego completo (three.js r128 + Firebase para el ranking).
+- `ranking-calle.html`: pantalla del ranking con QR para entrar a jugar.
+- `firebase-config.js`: datos públicos del proyecto de Firebase (es normal que se vean; la seguridad la ponen las reglas).
+- Usa la misma lista de nombres y DNI que "Dar Salud en Juego", pero guarda las partidas en colecciones aparte (`carreras_calle`, `inicios_calle`, `ranking_calle` y sus versiones `_beta`).
 - Nunca subir a este repositorio archivos con DNI ni datos privados (por eso `.gitignore` bloquea los `.csv`).

@@ -172,6 +172,20 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 .pump.down{transform:translateY(3px);box-shadow:none}.pump:disabled{opacity:.4}
 .gstep{font-weight:800;font-size:17px;text-align:center;margin:4px 0;color:#fff;text-wrap:balance}
 .gstep small{display:block;font-weight:600;font-size:13px;color:var(--muted);margin-top:2px}
+.tx{width:100%;background:var(--night);border:1px solid var(--line);border-radius:12px;color:#fff;font-size:18px;padding:13px 14px;font-family:var(--display);-webkit-user-select:text;user-select:text}
+.tx.pin{font-family:var(--mono);letter-spacing:.3em;text-align:center;font-size:22px;margin-top:8px}
+.res{display:grid;gap:6px;margin-top:6px}
+.who{text-align:left;background:var(--panel2);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;display:flex;flex-direction:column}
+.who small{color:var(--muted);font-size:12px}
+.sel{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#1a46b8;border:2px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:16px}
+.sel button{background:none;border:1px solid var(--line);border-radius:10px;color:var(--muted);padding:6px 10px;font-size:13px}
+.priv{font-size:12px!important;color:var(--muted)!important;margin:8px 0 0!important}
+.err{color:#ffb3c2!important;font-weight:700;text-align:center;min-height:0;margin:10px 0 0!important}
+.err:empty{display:none}
+.resume{background:rgba(254,195,41,.12);border:1.5px solid var(--gold);border-radius:14px;padding:12px;margin:8px 0}
+.resume p{color:#fff!important;margin:0!important}
+.rank-st{text-align:center;font-family:var(--mono);font-size:13px;color:var(--mint);min-height:18px;margin:6px 0}
+.rank-st.bad{color:#ffb3c2;cursor:pointer;text-decoration:underline}
 .tests{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
 .tests button{background:none;border:1px dashed rgba(255,127,168,.6);border-radius:10px;color:var(--coral);font-family:var(--mono);font-size:12px;padding:6px 9px}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
@@ -216,18 +230,28 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 <div id="start" class="screen">
   <div class="card">
     <div class="brand"><svg viewBox="0 0 48 48" width="42" height="42" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="none" stroke="#00EDCF" stroke-width="3.6"/><path d="M13 23.5 24 13l11 10.5h-2.2V35H15.2V23.5z" fill="none" stroke="#00EDCF" stroke-width="2.8" stroke-linejoin="round"/><path d="M22.4 22.5h3.2v3.2h3.2v3.2h-3.2v3.2h-3.2v-3.2h-3.2v-3.2h3.2z" fill="#00EDCF"/></svg><div><div class="wm">DarSalud</div><div class="sub">Internación Domiciliaria</div></div></div>
-    <div class="eyebrow">Fiesta de fin de año · versión 1 de prueba</div>
+    <div class="eyebrow" id="s-fase">Fiesta de fin de año</div>
     <h1>Dar Salud <em>en la Calle</em></h1>
     <p>Salí de la sede con el auto de Dar Salud y recorré la ciudad: depósito, pacientes, Rehabilitación, la obra social y Énfasis. Gana el menor tiempo.</p>
-    <div class="lbl">1 · Elegí tu personaje</div>
+    <div id="s-resume" class="resume" hidden><p id="s-resume-t"></p><div class="row"><button class="btn gold" id="s-resume-go">▶ Seguir mi partida</button></div></div>
+    <div id="s-who" hidden>
+      <div class="lbl">1 · ¿Quién sos?</div>
+      <input class="tx" id="s-q" placeholder="Buscá tu nombre o apodo" autocomplete="off" aria-label="Buscá tu nombre o apodo">
+      <div class="res" id="s-res"></div>
+      <div class="sel" id="s-sel" hidden><span>Sos <b id="s-sel-n"></b></span><button id="s-sel-x">Cambiar</button></div>
+      <input class="tx pin" id="s-pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Últimos 4 números de tu DNI" aria-label="Últimos 4 números de tu DNI" hidden>
+      <p class="priv">Los 4 números del DNI se usan solo para que nadie juegue con tu nombre, y se borran después de la fiesta.</p>
+    </div>
+    <div class="lbl" id="l-char">1 · Elegí tu personaje</div>
     <div class="chars" id="chars"></div>
-    <div class="lbl">2 · Elegí cómo manejar</div>
+    <div class="lbl" id="l-mode">2 · Elegí cómo manejar</div>
     <div class="modes">
       <button class="mode" data-mode="facil"><b>Fácil</b><span>El auto va solo. En cada esquina tocás la flecha que brilla. No se choca.</span></button>
       <button class="mode" data-mode="dificil"><b>Difícil</b><span>Acelerás y frenás vos. Vas más rápido, pero cada choque suma 5 segundos.</span></button>
     </div>
     <div class="row"><button class="btn primary" id="go" disabled>Elegí personaje y modo</button></div>
-    <div class="tests"><button data-k="0">🧪 Insumos</button><button data-k="1">🧪 Presión</button><button data-k="2">🧪 Siglas</button><button data-k="4">🧪 Viaje urgente</button></div>
+    <p class="err" id="s-err" role="alert"></p>
+    <div class="tests" id="s-tests"><button data-k="0">🧪 Insumos</button><button data-k="1">🧪 Presión</button><button data-k="2">🧪 Siglas</button><button data-k="4">🧪 Viaje urgente</button></div>
   </div>
 </div>
 
@@ -237,6 +261,9 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 <div id="final" class="screen" hidden><div class="card" id="final-in"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
 <script>
 {
 'use strict';
@@ -742,6 +769,55 @@ function talk(quien,texto,cls){ const w=el('div','talk'+(cls?' '+cls:'')); const
 let msgT=0; function banner(quien,texto,ms=7500){ const m=$('#msg'); m.replaceChildren(avatar(quien)); const tx=el('div','tx'); tx.append(el('b',null,quien+' te escribió'), el('span',null,texto)); m.append(tx); m.hidden=false; beep(980,.08,'sine',.05); setTimeout(()=>beep(1180,.08,'sine',.05),120);
   clearTimeout(msgT); msgT=setTimeout(()=>m.hidden=true,ms); m.onclick=()=>{ m.hidden=true; }; }
 
+/* ===================== Firebase: lista con DNI, una partida por persona, ranking ===================== */
+const DB=(()=>{ try{ if(!window.firebase||!window.firebaseConfig||String(window.firebaseConfig.projectId||'').includes('PEGAR')) return null; firebase.initializeApp(window.firebaseConfig); return firebase.firestore(); }catch(e){ console.warn('Sin Firebase',e); return null; } })();
+let FASE=DB?'cargando':'prueba', LISTA=[], ME=null, RUN=null, RESUME=null;
+const SKEY='dsc-calle-v2';
+const COLS=()=> FASE==='fiesta'? {c:'carreras_calle',i:'inicios_calle',r:'ranking_calle'} : {c:'carreras_calle_beta',i:'inicios_calle_beta',r:'ranking_calle_beta'};
+const SVT=()=>firebase.firestore.FieldValue.serverTimestamp();
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+function tokNew(){ const a=new Uint8Array(16); try{ crypto.getRandomValues(a); }catch(e){ for(let i=0;i<16;i++) a[i]=Math.random()*256|0; } return [...a].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+function saveRun(extra){ if(!RUN) return; Object.assign(RUN,extra||{},{fase:FASE}); try{ localStorage.setItem(SKEY,JSON.stringify(RUN)); }catch(e){} }
+function loadRun(){ try{ return JSON.parse(localStorage.getItem(SKEY)||'null'); }catch(e){ return null; } }
+function clearRun(){ try{ localStorage.removeItem(SKEY); }catch(e){} }
+async function initOnline(){ if(DB){ try{ const [e,l]=await Promise.all([DB.doc('config/estado').get(),DB.doc('config/lista').get()]);
+      FASE=(e.exists&&e.data().fase==='fiesta')?'fiesta':'beta'; LISTA=(l.exists&&Array.isArray(l.data().lista))? l.data().lista : []; }
+    catch(err){ console.warn(err); FASE='prueba'; } }
+  setupStart(); }
+function setupStart(){ const on=FASE==='beta'||FASE==='fiesta';
+  $('#s-fase').textContent= FASE==='fiesta'? 'Fiesta de fin de año' : FASE==='beta'? 'Beta: probá la competencia' : 'Modo prueba · sin ranking';
+  $('#s-who').hidden=!on; $('#l-char').textContent=(on?'2':'1')+' · Elegí tu personaje'; $('#l-mode').textContent=(on?'3':'2')+' · Elegí cómo manejar';
+  $('#s-tests').hidden=FASE==='fiesta';
+  const sv=loadRun(); if(on&&sv&&sv.fase===FASE&&!sv.done&&Date.now()-(sv.t0ms||sv.creado||0)<3*3600e3){ RESUME=sv; $('#s-resume').hidden=false; const L=CONFIG.historia.length;
+    $('#s-resume-t').textContent= !sv.t0ms? `Hola, ${sv.nombre}. Ya validaste tu partida y todavía no arrancaste. Tocá para seguir.` : sv.mi>=L? `Hola, ${sv.nombre}. Terminaste el recorrido pero falta mandar tu tiempo al ranking.` : `Hola, ${sv.nombre}. Tenés una partida a medias: vas por la parada ${sv.mi+1} de ${L}. El reloj siguió corriendo.`; }
+  readyStart(); }
+function pinVal(){ return ($('#s-pin').value||'').replace(/\D/g,'').slice(0,4); }
+$('#s-q').addEventListener('input',()=>{ const q=norm($('#s-q').value), R=$('#s-res'); R.replaceChildren(); if(q.length<2) return;
+  LISTA.filter(p=>norm(p.nombre).includes(q)||norm(p.real).includes(q)).slice(0,8).forEach(p=>{ const b=el('button','who'); b.append(el('b',null,p.nombre)); if(p.real&&norm(p.real)!==norm(p.nombre)) b.append(el('small',null,p.real));
+    b.onclick=()=>{ ME=p; $('#s-sel-n').textContent=p.nombre; $('#s-sel').hidden=false; $('#s-q').hidden=true; R.replaceChildren(); $('#s-pin').hidden=false; $('#s-err').textContent=''; setTimeout(()=>{ try{ $('#s-pin').focus(); }catch(e){} },50); readyStart(); }; R.append(b); });
+  if(!R.children.length) R.append(el('p','priv','No aparece ese nombre. Probá con tu apodo o tu apellido.')); });
+$('#s-sel-x').onclick=()=>{ ME=null; $('#s-sel').hidden=true; $('#s-q').hidden=false; $('#s-q').value=''; $('#s-pin').hidden=true; $('#s-pin').value=''; readyStart(); try{ $('#s-q').focus(); }catch(e){} };
+$('#s-pin').addEventListener('input',()=>{ $('#s-pin').value=pinVal(); $('#s-err').textContent=''; readyStart(); });
+async function crearCarrera(){ const tok=tokNew(), C=COLS(), pin=pinVal();
+  try{ if(FASE==='fiesta'){ await DB.collection(C.c).doc(ME.id).set({pin,t0:SVT(),tok,modo:MODE}); RUN={id:ME.id}; }
+    else { const ref=DB.collection(C.c).doc(); await ref.set({jid:ME.id,pin,t0:SVT(),tok,modo:MODE}); RUN={id:ref.id}; }
+    Object.assign(RUN,{jid:ME.id,nombre:ME.nombre,codigo:ME.codigo||'',tok,modo:MODE,char:CHAR,mi:0,results:{},crashes:0,creado:Date.now()}); saveRun(); return {ok:true}; }
+  catch(e){ console.warn(e); let msg='Los 4 números no coinciden con tu nombre. Revisalos y probá de nuevo.';
+    if(e&&e.code==='unavailable') msg='No hay conexión. Revisá internet y probá de nuevo.';
+    else if(FASE==='fiesta'){ try{ const s=await DB.collection(C.i).doc(ME.id).get(); if(s.exists) msg='Ya usaste tu partida oficial. Si es un error, avisale a Agustín.'; }catch(_){} }
+    return {ok:false,msg}; } }
+async function marcarInicio(){ if(!RUN||!DB) return; const C=COLS();
+  const ref=DB.collection(C.i).doc(RUN.id); try{ await ref.set({t0:SVT(),tok:RUN.tok}); }catch(e){ console.warn(e); }
+  for(let k=0;k<3;k++){ try{ const s=await ref.get(); if(s.exists&&s.data().tok===RUN.tok){ const t=s.data().t0; saveRun({t0s:t.seconds,t0n:t.nanoseconds,t0ms:t.toMillis(),sinInicio:false}); return; } }catch(e){ console.warn(e); } await new Promise(r=>setTimeout(r,1500)); }
+  saveRun({t0ms:Date.now(),sinInicio:true}); }
+function detalleTxt(){ const r=results; return `insumos ${r.insumos||0} · presión ${r.presion||0} · siglas ${r.siglas||0} · urgente ${r.paliativo||0} · choques ${crashes}`; }
+async function enviarRanking(){ if(!RUN||!DB) return {ok:false,msg:'sin'}; if(RUN.sinInicio||RUN.t0s==null) return {ok:false,msg:'No se pudo registrar la hora de inicio. Mostrale esta pantalla a Agustín.'};
+  const C=COLS(), got=['insumos','presion','siglas','paliativo'].reduce((a,k)=>a+(results[k]||0),0);
+  const data={nombre:RUN.nombre,modo:RUN.modo,puntos:Math.round(got),choques:crashes|0,t0:new firebase.firestore.Timestamp(RUN.t0s,RUN.t0n),t1:SVT(),detalle:detalleTxt().slice(0,400),tok:RUN.tok}; if(FASE!=='fiesta') data.jid=RUN.jid;
+  const ref=DB.collection(C.r).doc(RUN.id); let err=null; try{ await ref.set(data); }catch(e){ err=e; }
+  try{ const s=await ref.get(); if(s.exists&&s.data().tok===RUN.tok){ const d=s.data(); saveRun({enviado:true,done:true}); return {ok:true, real:(d.t1.toMillis()-d.t0.toMillis())/1000}; } if(err) throw err; throw new Error('no quedó guardado'); }
+  catch(e){ console.warn(e); return {ok:false,msg: e&&e.code==='unavailable'? 'Sin conexión: tocá para reintentar.' : 'No se pudo enviar al ranking: tocá para reintentar.'}; } }
+
 /* ===== personajes (dibujo simple) ===== */
 function drawChar(c,ch){ const g=c.getContext('2d'), w=c.width, h=c.height; g.clearRect(0,0,w,h); g.fillStyle='#e8f2ff'; g.beginPath(); g.arc(w/2,h/2,w/2,0,7); g.fill(); g.save(); g.beginPath(); g.arc(w/2,h/2,w/2,0,7); g.clip();
   g.fillStyle=ch.ambo; g.beginPath(); g.ellipse(w/2,h*1.02,w*.38,h*.34,0,0,7); g.fill(); g.fillStyle='rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(w*.42,h*.7); g.lineTo(w/2,h*.82); g.lineTo(w*.58,h*.7); g.fill();
@@ -752,17 +828,23 @@ function drawChar(c,ch){ const g=c.getContext('2d'), w=c.width, h=c.height; g.cl
 /* ===== pantalla de inicio ===== */
 CONFIG.personajes.forEach((ch,i)=>{ const b=el('button','chr'); const c=document.createElement('canvas'); c.width=116; c.height=116; drawChar(c,ch); b.append(c, el('span',null,ch.nombre)); b.onclick=()=>{ CHAR=i; document.querySelectorAll('.chr').forEach((x,k)=>x.classList.toggle('sel',k===i)); readyStart(); }; $('#chars').append(b); });
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{ MODE=b.dataset.mode; document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('sel',x===b)); readyStart(); });
-function readyStart(){ const ok=MODE&&CHAR!=null; $('#go').disabled=!ok; $('#go').textContent= ok? '¡Arrancar!' : CHAR==null&&!MODE? 'Elegí personaje y modo' : CHAR==null? 'Elegí tu personaje' : 'Elegí cómo manejar'; }
-$('#go').onclick=()=>{ ensureAudio(); startGame(0); };
-document.querySelectorAll('.tests button').forEach(b=>b.onclick=()=>{ if(CHAR==null) CHAR=0; if(!MODE) MODE='facil'; ensureAudio(); startGame(+b.dataset.k,true); });
+function readyStart(){ const on=FASE==='beta'||FASE==='fiesta', who= !on || (ME&&pinVal().length===4); const ok=who&&MODE&&CHAR!=null; $('#go').disabled=!ok||FASE==='cargando';
+  $('#go').textContent= FASE==='cargando'? 'Cargando…' : ok? '¡Arrancar!' : on&&!ME? 'Buscá tu nombre' : on&&pinVal().length<4? 'Poné los 4 números del DNI' : CHAR==null&&!MODE? 'Elegí personaje y modo' : CHAR==null? 'Elegí tu personaje' : 'Elegí cómo manejar'; }
+$('#go').onclick=async()=>{ ensureAudio(); if(FASE==='beta'||FASE==='fiesta'){ const g=$('#go'); g.disabled=true; g.textContent='Validando…'; const r=await crearCarrera(); if(!r.ok){ $('#s-err').textContent=r.msg; readyStart(); try{ $('#s-err').scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} return; } } else RUN=null; startGame(0); };
+$('#s-resume-go').onclick=()=>{ ensureAudio(); const sv=RESUME; RUN=sv; ME={id:sv.jid,nombre:sv.nombre,codigo:sv.codigo}; MODE=sv.modo; CHAR=sv.char??0;
+  if(!sv.t0ms) return startGame(0); if(sv.mi>=CONFIG.historia.length){ results=Object.assign({},sv.results||{}); crashes=sv.crashes|0; t0=performance.now()-Math.max(0,Date.now()-sv.t0ms); $('#start').hidden=true; return finish(); } startGame(sv.mi,false,sv); };
+document.querySelectorAll('.tests button').forEach(b=>b.onclick=()=>{ if(CHAR==null) CHAR=0; if(!MODE) MODE='facil'; RUN=null; ensureAudio(); startGame(+b.dataset.k,true); });
 
-function startGame(from,jump){ mi=from; preCall=false; queued=null; t0=0; crashes=0; urg=null; results={}; t1=0; arriving=false; gas=brk=false;
-  if(from>0) for(const h of CONFIG.historia.slice(0,from)) if(h.juego) results[h.juego.id]=100;
+function startGame(from,jump,sv){ mi=from; preCall=false; queued=null; t0=0; crashes=0; urg=null; results={}; t1=0; arriving=false; gas=brk=false;
+  if(sv){ results=Object.assign({},sv.results||{}); crashes=sv.crashes|0; } else if(from>0) for(const h of CONFIG.historia.slice(0,from)) if(h.juego) results[h.juego.id]=100;
   document.body.classList.toggle('hard',MODE==='dificil'); $('#pedals').hidden=MODE!=='dificil';
   $('#start').hidden=true; $('#final').hidden=true; $('#hud').hidden=false; $('#ctl').hidden=false; playing=true; paused=true;
-  const st=jump? CONFIG.paradas[CONFIG.historia[from].parada] : CONFIG.paradas.sede;
-  P.turn=null; P.v=0; if(jump){ P.ai=st.a[0]; P.aj=st.a[1]; P.d=st.d; P.s=st.t*S; } else { P.ai=3; P.aj=3; P.d=0; P.s=CONFIG.paradas.sede.t*S+.5; }
+  const st=jump? CONFIG.paradas[CONFIG.historia[from].parada] : sv&&from>0? CONFIG.paradas[CONFIG.historia[from-1].parada] : CONFIG.paradas.sede;
+  P.turn=null; P.v=0; if(jump||(sv&&from>0)){ P.ai=st.a[0]; P.aj=st.a[1]; P.d=st.d; P.s=st.t*S; } else { P.ai=3; P.aj=3; P.d=0; P.s=CONFIG.paradas.sede.t*S+.5; }
   pose(P); bestHeading(); setPin(curStop()); showMarks(true); replan(); hud(true); camSnap=true;
+  if(sv){ t0=performance.now()-Math.max(0,Date.now()-sv.t0ms); const prev=CONFIG.historia[from-1]||{};
+    if(prev.luego==='llamada'){ preCall=true; setPin(curStop()); replan(); const w=()=>{ if(!playing||!preCall) return; if(!$('#tuto').hidden) return setTimeout(w,500); incomingCall(); }; setTimeout(w,2500); }
+    if(prev.urgente){ const T=Math.round((plan?plan.len:220)/(MODE==='facil'?6:9)+12); urg={t0:performance.now(),T,done:false}; $('#urg').hidden=false; $('#pax').hidden=false; } showTuto(false); toast('¡Seguimos! '+H().mision,3200); return; }
   showTuto(true, !!jump); }
 
 function showTuto(first,jump){ paused=true; const c=$('#tuto-card'); c.replaceChildren(); const hard=MODE==='dificil';
@@ -774,7 +856,7 @@ function showTuto(first,jump){ paused=true; const c=$('#tuto-card'); c.replaceCh
     : [['El auto ','va solo','.'],['Cuando llegás a una esquina, tocá la ','flecha que brilla',' para elegir por dónde seguir.'],['Si no tocás nada, ','el auto te espera',' en la esquina.'],['Seguí las ','flechas amarillas',' del piso y el mapita de arriba.']];
   items.forEach(parts=>{ const li=el('li'); parts.forEach((p,i)=>li.append(i%2? el('b',null,p) : p)); ul.append(li); }); c.append(ul);
   const go=el('button','btn primary', first? '¡A arrancar! (empieza el reloj)' : '¡Entendido!'); c.append(go); $('#tuto').hidden=false;
-  go.onclick=()=>{ $('#tuto').hidden=true; ensureAudio(); if(first){ t0=performance.now(); crashCool=1.5; if(jump){ arriving=true; setTimeout(()=>{ arriving=false; openStop(); },300); paused=true; } else { paused=false; banner(CONFIG.inicio.quien,CONFIG.inicio.texto); } } else paused=false; replan(); }; }
+  go.onclick=()=>{ $('#tuto').hidden=true; ensureAudio(); if(first){ t0=performance.now(); crashCool=1.5; if(RUN&&!jump) marcarInicio(); if(jump){ arriving=true; setTimeout(()=>{ arriving=false; openStop(); },300); paused=true; } else { paused=false; banner(CONFIG.inicio.quien,CONFIG.inicio.texto); } } else paused=false; replan(); }; }
 $('#b-help').onclick=()=>{ if(!playing||paused) return; showTuto(false); };
 $('#b-snd').onclick=()=>{ MUTE=!MUTE; $('#b-snd').textContent=MUTE?'🔇':'🔊'; if(!MUTE){ ensureAudio(); beep(); } };
 
@@ -908,7 +990,7 @@ function openStop(){ paused=true; gas=brk=false; document.querySelectorAll('.pd'
   if(h.juego){ const b=el('button','btn primary','Ayudar'); c.append(b); b.onclick=()=>openGame(c,h,st); $('#card').hidden=false; return; }
   const b=el('button','btn primary', h.urgente? '¡Vamos!' : 'Seguir'); c.append(b); b.onclick=()=>{ closeCard(); next(); }; $('#card').hidden=false; }
 function closeCard(){ $('#card').hidden=true; }
-function next(){ const h=H(); mi++; queued=null; if(mi>=CONFIG.historia.length) return finish();
+function next(){ const h=H(); mi++; queued=null; if(RUN) saveRun({mi,results,crashes}); if(mi>=CONFIG.historia.length) return finish();
   if(h.luego==='llamada'){ preCall=true; setTimeout(()=>{ if(playing&&preCall) incomingCall(); },4200); }
   if(bestHeading()) camSnap=true; setPin(curStop()); replan(); crashCool=Math.max(crashCool,1.2); paused=false; hud(true);
   if(h.despues) setTimeout(()=>banner(h.despues.quien,h.despues.texto),500);
@@ -924,12 +1006,17 @@ function score(){ const got=['insumos','presion','siglas','paliativo'].reduce((a
   const choque=crashes*(CONFIG.modos.dificil.choque); const penal=(MAXP-got)*CONFIG.penalPorPunto; return {real,got,choque,penal,final:real+choque+penal}; }
 function finish(){ t1=performance.now(); playing=false; paused=true; showMarks(false); chev.count=0; $('#hud').hidden=true; $('#ctl').hidden=true; $('#urg').hidden=true; $('#pax').hidden=true;
   const r=score(), ch=CONFIG.personajes[CHAR], c=$('#final-in'); c.replaceChildren();
-  c.append(el('div','eyebrow','Fin del recorrido · modo '+CONFIG.modos[MODE].nombre)); const h1=el('h1'); h1.append('¡Gran día, ', el('em',null,ch.nombre.toLowerCase()), '!'); c.append(h1);
+  c.append(el('div','eyebrow','Fin del recorrido · modo '+CONFIG.modos[MODE].nombre)); const h1=el('h1'); h1.append('¡Gran día, ', el('em',null, RUN? RUN.nombre.split(' ')[0] : ch.nombre.toLowerCase()), '!'); c.append(h1);
   const me=el('div','me'); const cv=document.createElement('canvas'); cv.width=108; cv.height=108; drawChar(cv,ch); const t=el('div'); t.append(el('b',null,ch.nombre), el('small',null,'Recorriste toda la ciudad con el auto de Dar Salud.')); me.append(cv,t); c.append(me);
-  const big=el('div','tfinal'); big.append(el('div','k','Tu tiempo final'), el('div','v',mmssd(r.final))); c.append(big);
+  const big=el('div','tfinal'); const bigV=el('div','v',mmssd(r.final)), bigK=el('div','k','Tu tiempo final'); big.append(bigK,bigV); c.append(big); const rs=el('p','rank-st'); c.append(rs);
   const ul=el('ul','brk'); [['Tiempo manejando y en las paradas',mmssd(r.real)],['Choques'+(MODE==='dificil'?` (${crashes})`:''),'+'+r.choque+' s'],[`Puntos: ${r.got} de ${MAXP}`,'+'+Math.round(r.penal)+' s']].forEach(([k,v])=>{ const li=el('li'); li.append(el('span',null,k),el('span',null,v)); ul.append(li); }); c.append(ul);
-  c.append(el('p',null,'Gana el menor tiempo final. En la versión con ranking, tu tiempo va al podio de tu modo (Fácil o Difícil).'));
-  const b=el('button','btn primary','Jugar de nuevo'); b.onclick=()=>{ $('#final').hidden=true; $('#start').hidden=false; camSnap=true; }; c.append(b); $('#final').hidden=false; beep(660,.1); setTimeout(()=>beep(880,.1),120); setTimeout(()=>beep(1320,.2),240); }
+  c.append(el('p',null, RUN? `Gana el menor tiempo final. Tu tiempo va al podio ${MODE==='facil'?'Fácil':'Difícil'}.` : 'Modo prueba: este tiempo no va al ranking.'));
+  if(RUN){ const send=async()=>{ rs.className='rank-st'; rs.textContent='Enviando al ranking…'; const x=await enviarRanking();
+      if(x.ok){ const fin=x.real+r.choque+r.penal; bigV.textContent=mmssd(fin); bigK.textContent='Tu tiempo final · oficial ✓'; ul.firstChild.lastChild.textContent=mmssd(x.real); rs.textContent='✓ ¡Listo! Ya estás en el ranking'; if(FASE==='fiesta') c.append(practica()); }
+      else { rs.className='rank-st bad'; rs.textContent=x.msg; rs.onclick=()=>{ rs.onclick=null; send(); }; } }; send(); }
+  function practica(){ const b=el('button','btn','Jugar otra vez (práctica, no cuenta)'); b.onclick=()=>{ RUN=null; startGame(0); }; return b; }
+  if(!RUN&&FASE==='fiesta') c.append(practica());
+  else if(!RUN||FASE!=='fiesta'){ const b=el('button','btn primary','Jugar de nuevo'); b.onclick=()=>{ RUN=null; clearRun(); ME=null; $('#s-sel-x').click(); $('#final').hidden=true; $('#start').hidden=false; $('#s-resume').hidden=true; camSnap=true; }; c.append(b); } $('#final').hidden=false; beep(660,.1); setTimeout(()=>beep(880,.1),120); setTimeout(()=>beep(1320,.2),240); }
 
 /* ===== HUD ===== */
 let hudT=0, miniT=0;
@@ -1007,7 +1094,7 @@ function loop(t){ let dt=Math.min(.05,(t-last)/1000)*TS; last=t;
   if(playing&&!paused&&!fpsDone){ fpsN++; if(!fpsT) fpsT=t; else if(t-fpsT>3500){ const fps=fpsN*1000/(t-fpsT); fpsN=0; fpsT=t; LASTFPS=Math.round(fps);
       if(fps<40&&SHADOWS) setShadows(false); else if(fps<30&&DPR>1){ DPR=1; renderer.setPixelRatio(1); resize(); fpsDone=true; } else fpsDone=true; } }
   renderer.render(scene,camera); requestAnimationFrame(loop); }
-NPC.forEach(spawnNPC); requestAnimationFrame(loop);
+NPC.forEach(spawnNPC); requestAnimationFrame(loop); initOnline();
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(redrawSigns);
 
 /* gancho para pruebas automáticas */
