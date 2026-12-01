@@ -120,6 +120,9 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 .talk .tx{display:flex;flex-direction:column;gap:3px;font-size:16px;line-height:1.4}
 .talk .tx b{font-size:13px;color:var(--blue)}
 .talk.call{background:#e7fff4}
+.talk.resu .tx{gap:7px}
+.talk.resu .li{font-size:15px;line-height:1.35}
+.talk.resu .cierre{font-weight:800;color:var(--blue);margin-top:2px}
 .v2{border:2px dashed var(--gold);border-radius:12px;padding:10px 12px;font-size:14px;color:#fff;margin:10px 0}
 .v2 b{color:var(--gold)}
 .gicon{font-size:46px;line-height:1;text-align:center;margin:4px 0}
@@ -329,6 +332,15 @@ const CONFIG={
     { parada:'sede', mision:'Volvé a la sede: Graciela te quiere ver', habla:'Graciela',
       texto:'¡Gracias por tu gran día! Estamos en casa con vos. 💙', fin:true }
   ],
+  // Lo que dice Graciela al final, según cómo te fue (bien: 80 puntos o más; medio: 50 a 79; mal: menos de 50)
+  resumen:{
+    intro:'¡Volviste! Ya me contaron todo de tu día:',
+    insumos:{ icono:'📦', bien:'Osvaldito dice que cargaste todo perfecto.', medio:'Osvaldito dice que cargaste casi todo.', mal:'Osvaldito dice que al final lo terminó de cargar él.' },
+    presion:{ icono:'🩺', bien:'Doña Elsa quedó feliz: le tomaste la presión como un profesional.', medio:'Doña Elsa me llamó: la presión se la tomaste, aunque le costó un poquito.', mal:'Doña Elsa dice que la próxima le tomes la presión con más cuidado.' },
+    siglas:{ icono:'🏥', bien:'Sofía no sabe cómo agradecerte lo de las obras sociales.', medio:'Sofía dice que con las siglas la ayudaste bastante.', mal:'Sofía dice que la próxima repasan juntos las siglas.' },
+    paliativo:{ icono:'🚑', bien:'Llegaste a tiempo con Romina y Jorge a lo del paciente. Eso es lo más importante.', mal:'A lo del paciente llegaste un poco tarde, pero llegaste, y Romina y Jorge pudieron atenderlo.' },
+    choques:{ icono:'🚐', cero:'Y la camioneta volvió impecable, sin un rayón. 👏', uno:'Eso sí: la camioneta volvió con un choque. Nada grave, la mandamos a lavar. 😅', varios:'Eso sí: ¡la camioneta volvió con {n} choques! Mañana la llevamos al chapista. 😅', muchos:'¡{n} choques! La camioneta parece salida de una película de acción. La próxima, más despacito. 🙈' }
+  },
   contenido:{
     insumos:{ // lo que hay que cargar para Doña Elsa (id, ícono, nombre) y lo que NO va
       van:[['guantes','🧤','Guantes'],['gasas','🩹','Gasas'],['jeringas','💉','Jeringas'],['alcohol','🧴','Alcohol en gel'],['tensio','🩺','Tensiómetro'],['silla','🦽','Silla de ruedas']],
@@ -349,6 +361,24 @@ const MAXP=400; // 3 juegos + viaje urgente, 100 cada uno
 let actx=null, MUTE=false;
 function ensureAudio(){ try{ if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume(); }catch(e){} }
 function beep(f=660,d=.12,type='sine',vol=.07){ if(MUTE||!actx) return; try{ const o=actx.createOscillator(), g=actx.createGain(); o.type=type; o.frequency.value=f; g.gain.value=vol; g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime+d); }catch(e){} }
+/* sonidos de la camioneta y vibración */
+function vibrar(p){ try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){} }
+let nbuf=null; function noiseBuf(){ if(!nbuf){ nbuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate); const d=nbuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; } return nbuf; }
+function ruido(d,vol,ftype,freq,q,f2){ if(MUTE||!actx) return; try{ const t=actx.currentTime, s=actx.createBufferSource(), f=actx.createBiquadFilter(), g=actx.createGain(); s.buffer=noiseBuf(); s.loop=true;
+  f.type=ftype; f.frequency.setValueAtTime(freq,t); if(f2) f.frequency.exponentialRampToValueAtTime(f2,t+d); f.Q.value=q||1; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  s.connect(f); f.connect(g); g.connect(actx.destination); s.start(t); s.stop(t+d+.05); }catch(e){} }
+function sweep(f1,f2,d,type,vol){ if(MUTE||!actx) return; try{ const t=actx.currentTime, o=actx.createOscillator(), g=actx.createGain(); o.type=type; o.frequency.setValueAtTime(f1,t); o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+d); o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+d+.05); }catch(e){} }
+function sndChoque(){ ruido(.6,.4,'lowpass',1600,.7,220); sweep(130,38,.4,'sine',.4); setTimeout(()=>{ beep(330,.14,'square',.05); beep(495,.1,'square',.035); },40); setTimeout(()=>ruido(.3,.09,'highpass',3200,1),140); vibrar([200,80,140]); }
+function sndChirrido(k){ ruido(.5,.04+.07*k,'bandpass',1750,9,2250); }
+function sndPera(){ ruido(.16,.16,'lowpass',1000,1,280); sweep(210,150,.07,'sine',.05); }
+let eng=null;
+function motor(on,k){ if(!actx) return; if(!eng){ if(!on) return; try{ const o1=actx.createOscillator(), o2=actx.createOscillator(), g2=actx.createGain(), f=actx.createBiquadFilter(), g=actx.createGain();
+      o1.type='sawtooth'; o2.type='square'; o1.frequency.value=40; o2.frequency.value=20; g2.gain.value=.4; f.type='lowpass'; f.frequency.value=300; f.Q.value=2.5; g.gain.value=0;
+      o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(actx.destination); o1.start(); o2.start(); eng={o1,o2,f,g}; }catch(e){ return; } }
+  const t=actx.currentTime, fr=36+66*k+Math.sin(t*9)*1.2; eng.g.gain.setTargetAtTime(on&&!MUTE? .02+.035*k : 0,t,.12);
+  eng.o1.frequency.setTargetAtTime(fr,t,.15); eng.o2.frequency.setTargetAtTime(fr/2,t,.15); eng.f.frequency.setTargetAtTime(240+760*k,t,.15); }
+document.addEventListener('visibilitychange',()=>{ if(!actx) return; try{ if(document.hidden) actx.suspend(); else actx.resume(); }catch(e){} });
 
 /* ===================== grilla ===================== */
 const N=6, S=44, R=5, LANE=2.4, IN=8;
@@ -900,13 +930,13 @@ const GAMES={
         setTimeout(()=>done(Math.max(0,sc),`${got.size} de ${DOC.length} cosas cargadas · ${wrong} ${wrong===1?'error':'errores'} · ${Math.round(secs)} s`),400); } } },
 
   presion:{ nombre:'Tomale la presión', icono:'🩺',
-    desc:'Son 3 pasos: 1) tocá dónde va el manguito; 2) mantené apretado para inflar hasta la zona verde, sin pasarte; 3) mirá la aguja cuando se desinfla y elegí cuánto le dio.',
+    desc:'Son 3 pasos: 1) tocá dónde va el manguito; 2) apretá la pera varias veces para inflar hasta la zona verde, sin pasarte; 3) mirá la aguja cuando se desinfla y elegí cuánto le dio.',
     run(b,done){
       const W=340,H=300, dpr=Math.min(2,window.devicePixelRatio||1); const cv=document.createElement('canvas'); cv.className='tensio'; cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.scale(dpr,dpr);
       const step=el('div','gstep'); const ctrl=el('div'); b.append(step,cv,ctrl);
       const VALS=[[12,8],[13,8],[11,7],[14,9],[12,7],[13,9]]; const real=VALS[rnd(0,VALS.length-1)]; const SYS=real[0]*10, DIA=real[1]*10;
       const SH={x:96,y:176}, EL={x:188,y:194}, WR={x:266,y:204}, HD={x:298,y:206}, GX=262, GY=78, GR=60;
-      let fase=1, cuff=false, pr=0, ouches=0, p1=0, p2=0, p3=0, tries=0, ouchT=-9999, over=false, holding=false, lock=0, last=performance.now(), beatT=0, alive=true, t2=null, t3=null;
+      let fase=1, cuff=false, pr=0, ouches=0, p1=0, p2=0, p3=0, tries=0, ouchT=-9999, over=false, holding=false, lock=0, pend=0, lastTap=0, hint=false, last=performance.now(), beatT=0, alive=true, t2=null, t3=null;
       const lerp=(a,c,t)=>({x:a.x+(c.x-a.x)*t, y:a.y+(c.y-a.y)*t});
       const rr=(x,y,w,h,r)=>{ g.beginPath(); if(g.roundRect) g.roundRect(x,y,w,h,r); else g.rect(x,y,w,h); g.fill(); };
       const limb=(a,c,w,col)=>{ g.strokeStyle=col; g.lineWidth=w; g.lineCap='round'; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(c.x,c.y); g.stroke(); };
@@ -933,8 +963,12 @@ const GAMES={
         if(beating&&wob>3){ g.font='22px system-ui,"Apple Color Emoji",sans-serif'; g.fillText('❤️',GX+GR-2,GY-GR+4); }
         if(ouch){ g.fillStyle='#fff'; g.strokeStyle='#e5484d'; g.lineWidth=2; g.beginPath(); if(g.roundRect) g.roundRect(108,40,62,34,12); else g.rect(108,40,62,34); g.fill(); g.stroke(); g.fillStyle='#e5484d'; g.font='900 18px Figtree, sans-serif'; g.fillText('¡Ay!',139,58); } }
       function loop(now){ if(!alive) return; const dt=Math.min(.25,(now-last)/1000); last=now;
-        if(fase===2){ if(lock>0) lock-=dt; if(holding&&lock<=0){ pr+=70*dt; if(Math.random()<dt*8) beep(260+Math.random()*40,.04,'square',.02); } else pr=Math.max(0,pr-2*dt);
-          if(pr>220){ ouches++; ouchT=now; pr=190; holding=false; pump.classList.remove('down'); bad(); fin2(); } }
+        if(fase===2){ if(lock>0) lock-=dt; if(pend>0){ const a=Math.min(pend,150*dt); pr+=a; pend-=a; } else pr=Math.max(0,pr-(pr>200?4:1.5)*dt);
+          const idle=(now-lastTap)/1000;
+          if(pr>220){ ouches++; ouchT=now; pr=190; pend=0; bad(); vibrar(150); fin2(); }
+          else if(lastTap&&pend<=0&&idle>1.1){ if(pr>=160&&pr<=200){ good(); fin2(); }
+            else if(!hint&&pr<160&&idle>2.2){ hint=true; setStep(2,'Todavía falta','Seguí apretando la pera hasta la zona verde'); }
+            else if(!hint&&pr>200){ hint=true; setStep(2,'Te pasaste un poquito','Esperá que la aguja baje al verde'); } } }
         if(fase===3){ pr=Math.max(30,pr-15*dt); const beating=pr<=SYS&&pr>=DIA; if(beating&&now-beatT>860){ beatT=now; beep(520,.05,'sine',.05); } if(pr<=31&&!t3) ask(); }
         draw(now); requestAnimationFrame(loop); }
       requestAnimationFrame(loop);
@@ -948,16 +982,13 @@ const GAMES={
         if(tries>=3){ cuff=true; fase=0; setStep(1,'Lo pongo yo: va en el brazo, arriba del codo','Este paso no suma'); setTimeout(fase2,1400); return; }
         setStep(1,que,`Pista: va en el brazo, arriba del codo · ${3-tries} ${3-tries===1?'intento':'intentos'} más`); });
       // paso 2: inflar
-      const pump=el('button','pump','✊ Mantené apretado para inflar'); pump.disabled=true;
-      pump.addEventListener('pointerdown',e=>{ e.preventDefault(); if(fase!==2||lock>0) return; holding=true; pump.classList.add('down'); try{ pump.setPointerCapture(e.pointerId); }catch(_){} });
-      const release=()=>{ if(!holding) return; holding=false; pump.classList.remove('down'); if(fase!==2) return;
-        if(pr>=160&&pr<=200){ good(); fin2(); }
-        else if(pr<160) setStep(2,'Todavía falta','Seguí inflando hasta la zona verde'); };
-      for(const ev of ['pointerup','pointercancel','lostpointercapture']) pump.addEventListener(ev,release);
+      const pump=el('button','pump','✊ Apretá la pera (tocá varias veces)'); pump.disabled=true;
+      pump.addEventListener('pointerdown',e=>{ e.preventDefault(); if(fase!==2||lock>0) return; pend+=14; lastTap=performance.now(); hint=false;
+        pump.classList.add('down'); setTimeout(()=>pump.classList.remove('down'),110); sndPera(); vibrar(12); });
       function fin2(){ p2=Math.max(0,40-ouches*15); fase=0; t2&&t2.stop(); pump.disabled=true; setStep(2, ouches? '¡Te pasaste y le apretó! Lo aflojo un poco' : '¡Justo en el verde!','Ahora se desinfla solo'); setTimeout(fase3,1200); }
       function fase2(){ if(over) return; fase=2; ctrl.replaceChildren(); t2=timer(ctrl,25,()=>{ if(fase!==2) return; fase=0; holding=false; pump.disabled=true; p2=0; pr=Math.max(pr,180); setStep(2,'Se acabó el tiempo: lo inflo yo','Este paso no suma'); setTimeout(fase3,1200); }); ctrl.append(pump); pump.disabled=false;
-        setStep(2,'Mantené apretado para inflar','Soltá cuando la aguja esté en la zona verde (no te pases a la roja)'); }
-      function fase3(){ if(over) return; ctrl.replaceChildren(); fase=3; setStep(3,'Se desinfla: mirá cuándo late la aguja','El número de abajo te ayuda: anotá dónde empieza y dónde termina de latir'); }
+        setStep(2,'Apretá la pera varias veces para inflar','Cada toque infla un poco. Pará cuando la aguja llegue a la zona verde (no te pases a la roja)'); }
+      function fase3(){ if(over) return; ctrl.replaceChildren(); fase=3; ruido(1.6,.035,'highpass',2600,.8); setStep(3,'Se desinfla: mirá cuándo late la aguja','El número de abajo te ayuda: anotá dónde empieza y dónde termina de latir'); }
       function ask(){ fase=4; const opts=shuffle([real,...shuffle(VALS.filter(v=>v!==real)).slice(0,3)]); setStep(3,'¿Cuánto le dio?','Elegí la presión de Doña Elsa'); ctrl.replaceChildren();
         let answered=false; t3=timer(ctrl,15,()=>pick(null)); const grid=el('div','opts two'); ctrl.append(grid);
         const bt=opts.map(v=>{ const x=el('button','opt',`${v[0]}/${v[1]}`); x.style.fontSize='24px'; x.onclick=()=>pick(v); grid.append(x); return [v,x]; });
@@ -986,11 +1017,17 @@ function openStop(){ paused=true; gas=brk=false; document.querySelectorAll('.pd'
     c.append(el('h2',null, late>0? 'Llegaron' : '¡Llegaron a tiempo!'), talk(h.habla, late>0? h.tarde : h.texto));
     c.append(el('p',null, late>0? `Llegaste ${Math.ceil(late)} s tarde: perdés ${lost} puntos (+${lost*CONFIG.penalPorPunto} s).` : 'Llegaste a tiempo: sumás los 100 puntos del viaje.'));
     const b=el('button','btn primary','Seguir'); c.append(b); b.onclick=()=>{ closeCard(); next(); }; $('#card').hidden=false; return; }
-  c.append(el('h2',null,st.nombre), talk(h.habla,h.texto));
+  c.append(el('h2',null,st.nombre), h.fin? resumenDia(h.habla,h.texto) : talk(h.habla,h.texto));
   if(h.fin){ const b=el('button','btn gold','🏁 Ver mi tiempo final'); c.append(b); b.onclick=()=>{ $('#card').hidden=true; finish(); }; $('#card').hidden=false; return; }
   if(h.juego){ const b=el('button','btn primary','Ayudar'); c.append(b); b.onclick=()=>openGame(c,h,st); $('#card').hidden=false; return; }
   const b=el('button','btn primary', h.urgente? '¡Vamos!' : 'Seguir'); c.append(b); b.onclick=()=>{ closeCard(); next(); }; $('#card').hidden=false; }
 function closeCard(){ $('#card').hidden=true; }
+function resumenDia(quien,cierre){ const R=CONFIG.resumen, w=el('div','talk resu'), tx=el('div','tx'); tx.append(el('b',null,quien), el('span',null,R.intro));
+  const lvl=v=> v>=80? 'bien' : v>=50? 'medio' : 'mal';
+  for(const k of ['insumos','presion','siglas']){ const v=results[k]||0; tx.append(el('span','li',R[k].icono+' '+R[k][lvl(v)])); }
+  const p=results.paliativo; if(p!=null) tx.append(el('span','li',R.paliativo.icono+' '+R.paliativo[p>=100?'bien':'mal']));
+  const n=crashes|0, ch=R.choques; tx.append(el('span','li',ch.icono+' '+(n===0? ch.cero : n===1? ch.uno : n<5? ch.varios : ch.muchos).replace('{n}',n)));
+  tx.append(el('span','cierre',cierre)); w.append(avatar(quien),tx); return w; }
 function next(){ const h=H(); mi++; queued=null; if(RUN) saveRun({mi,results,crashes}); if(mi>=CONFIG.historia.length) return finish();
   if(h.luego==='llamada'){ preCall=true; setTimeout(()=>{ if(playing&&preCall) incomingCall(); },4200); }
   if(bestHeading()) camSnap=true; setPin(curStop()); replan(); crashCool=Math.max(crashCool,1.2); paused=false; hud(true);
@@ -1065,7 +1102,7 @@ function updatePlayer(dt){ const M=CONFIG.modos[MODE], st=curStop(); let ah= st&
   advance(P,P.v*dt);
   P.atLine= !P.turn && !willGo && ((S-R)-P.s)<1.5;
   if(st&&!preCall){ ah=stopAhead(P,st); if(ah>=0&&ah<.45){ P.s+=ah; pose(P); arrive(); } }
-  if(MODE==='dificil'&&crashCool<=0){ for(const V of NPC){ if(V.ghost>0) continue; if(Math.hypot(V.x-P.x,V.z-P.z)<3.0){ crashes++; crashCool=2.5; V.ghost=2.5; P.v=0; shake=.45; toast('¡Choque! +'+M.choque+' segundos',2000,true); beep(140,.3,'sawtooth',.08); break; } } }
+  if(MODE==='dificil'&&crashCool<=0){ for(const V of NPC){ if(V.ghost>0) continue; if(Math.hypot(V.x-P.x,V.z-P.z)<3.0){ crashes++; crashCool=2.5; V.ghost=2.5; P.v=0; shake=.45; toast('¡Choque! +'+M.choque+' segundos',2000,true); sndChoque(); break; } } }
   if(crashCool>0) crashCool-=dt;
   replanT-=dt; if(replanT<=0&&!P.turn){ replanT=.25; replan(); } else if(P.turn) refreshTurns(); }
 function updateNPC(dt){ const pStill= !playing||paused||P.v<1||MODE==='facil';
@@ -1094,13 +1131,18 @@ function loop(t){ let dt=Math.min(.05,(t-last)/1000)*TS; last=t;
   if(t-hudT>120){ hudT=t; hud(); } if(t-miniT>110&&playing){ miniT=t; drawMini(); }
   if(playing&&!paused&&!fpsDone){ fpsN++; if(!fpsT) fpsT=t; else if(t-fpsT>3500){ const fps=fpsN*1000/(t-fpsT); fpsN=0; fpsT=t; LASTFPS=Math.round(fps);
       if(fps<40&&SHADOWS) setShadows(false); else if(fps<30&&DPR>1){ DPR=1; renderer.setPixelRatio(1); resize(); fpsDone=true; } else fpsDone=true; } }
-  renderer.render(scene,camera); requestAnimationFrame(loop); }
+  sonidosAuto(t); renderer.render(scene,camera); requestAnimationFrame(loop); }
+let blinkT=0, blinkOn=false, lastTurn=null;
+function sonidosAuto(t){ const on=playing&&!paused; const mx=MODE==='dificil'? CONFIG.modos.dificil.max : CONFIG.modos.facil.crucero; motor(on, clamp(P.v/mx,0,1));
+  const guino= on && ((P.turn&&P.turn.m!=='S') || queued==='L' || queued==='R');
+  if(guino){ if(t>=blinkT){ blinkT=t+380; blinkOn=!blinkOn; beep(blinkOn?1900:1450,.02,'square',.022); } } else blinkT=0;
+  if(on&&P.turn&&P.turn!==lastTurn&&P.turn.m!=='S'&&P.v>6.5) sndChirrido(clamp((P.v-6.5)/8,0,1)); lastTurn=P.turn; }
 NPC.forEach(spawnNPC); requestAnimationFrame(loop); initOnline();
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(redrawSigns);
 
 /* gancho para pruebas automáticas */
 window.DSC={ info:()=>({mi,preCall,playing,paused,mode:MODE,rec:!P.turn&&plan&&plan.rec,direct:plan&&plan.direct,queued,waiting:P.waiting,v:P.v,x:P.x,z:P.z,len:plan&&plan.len,crashes,card:!$('#card').hidden,call:!$('#call').hidden,final:!$('#final').hidden,tuto:!$('#tuto').hidden,results}),
-  press, finishGame:(sc)=>{ if(curDone) curDone(sc,'(prueba automática)'); }, view:(a)=>{ camOv=a; }, lockQ:()=>{ fpsDone=true; }, gt:()=>GT, ri:()=>({fps:LASTFPS,shadows:SHADOWS,calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures}), legs:()=>{ const H=CONFIG.historia; const out=[]; let prev=CONFIG.paradas.sede; for(const h of H){ const st=CONFIG.paradas[h.parada]; const a=planFromEdge(prev.a[0],prev.a[1],prev.d,prev.t*S,st), b=planFromEdge(prev.a[0]+DIRS[prev.d][0],prev.a[1]+DIRS[prev.d][1],opp(prev.d),(1-prev.t)*S,st); out.push([h.parada,Math.round(Math.min(a.len,b.len))]); prev=st; } return out; }, speed:k=>{ TS=k; }, gas:v=>{ gas=v; }, brk:v=>{ brk=v; }, score };
+  press, finishGame:(sc)=>{ if(curDone) curDone(sc,'(prueba automática)'); }, view:(a)=>{ camOv=a; }, lockQ:()=>{ fpsDone=true; }, gt:()=>GT, ri:()=>({fps:LASTFPS,shadows:SHADOWS,calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures}), legs:()=>{ const H=CONFIG.historia; const out=[]; let prev=CONFIG.paradas.sede; for(const h of H){ const st=CONFIG.paradas[h.parada]; const a=planFromEdge(prev.a[0],prev.a[1],prev.d,prev.t*S,st), b=planFromEdge(prev.a[0]+DIRS[prev.d][0],prev.a[1]+DIRS[prev.d][1],opp(prev.d),(1-prev.t)*S,st); out.push([h.parada,Math.round(Math.min(a.len,b.len))]); prev=st; } return out; }, speed:k=>{ TS=k; }, sfx:k=>{ ensureAudio(); ({choque:sndChoque,chirrido:()=>sndChirrido(1),pera:sndPera})[k](); return actx&&actx.state; }, motor:()=>eng? {gain:eng.g.gain.value,freq:eng.o1.frequency.value} : null, gas:v=>{ gas=v; }, brk:v=>{ brk=v; }, score };
 }
 </script>
 </body>
