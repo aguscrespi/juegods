@@ -172,8 +172,9 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 .pump.down{transform:translateY(3px);box-shadow:none}.pump:disabled{opacity:.4}
 .gstep{font-weight:800;font-size:17px;text-align:center;margin:4px 0;color:#fff;text-wrap:balance}
 .gstep small{display:block;font-weight:600;font-size:13px;color:var(--muted);margin-top:2px}
-.tx{width:100%;background:var(--night);border:1px solid var(--line);border-radius:12px;color:#fff;font-size:18px;padding:13px 14px;font-family:var(--display);-webkit-user-select:text;user-select:text}
-.tx.pin{font-family:var(--mono);letter-spacing:.3em;text-align:center;font-size:22px;margin-top:8px}
+.inp{width:100%;background:var(--night);border:1px solid var(--line);border-radius:12px;color:#fff;font-size:18px;padding:13px 14px;font-family:var(--display);-webkit-user-select:text;user-select:text}
+.inp.pin{font-family:var(--mono);letter-spacing:.3em;text-align:center;font-size:22px;margin-top:8px}
+.inp.pin::placeholder{font-family:var(--display);letter-spacing:0;font-size:16px}
 .res{display:grid;gap:6px;margin-top:6px}
 .who{text-align:left;background:var(--panel2);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;display:flex;flex-direction:column}
 .who small{color:var(--muted);font-size:12px}
@@ -236,10 +237,10 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
     <div id="s-resume" class="resume" hidden><p id="s-resume-t"></p><div class="row"><button class="btn gold" id="s-resume-go">▶ Seguir mi partida</button></div></div>
     <div id="s-who" hidden>
       <div class="lbl">1 · ¿Quién sos?</div>
-      <input class="tx" id="s-q" placeholder="Buscá tu nombre o apodo" autocomplete="off" aria-label="Buscá tu nombre o apodo">
+      <input class="inp" id="s-q" placeholder="Buscá tu nombre o apodo" autocomplete="off" aria-label="Buscá tu nombre o apodo">
       <div class="res" id="s-res"></div>
       <div class="sel" id="s-sel" hidden><span>Sos <b id="s-sel-n"></b></span><button id="s-sel-x">Cambiar</button></div>
-      <input class="tx pin" id="s-pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Últimos 4 números de tu DNI" aria-label="Últimos 4 números de tu DNI" hidden>
+      <input class="inp pin" id="s-pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Últimos 4 números de tu DNI" aria-label="Últimos 4 números de tu DNI" hidden>
       <p class="priv">Los 4 números del DNI se usan solo para que nadie juegue con tu nombre, y se borran después de la fiesta.</p>
     </div>
     <div class="lbl" id="l-char">1 · Elegí tu personaje</div>
