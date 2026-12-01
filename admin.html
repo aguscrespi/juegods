@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · Dar Salud en la Calle</title>
+<style>
+:root{ color-scheme:dark; --night:#001A57; --panel:#00288A; --line:#2F5FD6; --blue:#0032A1; --muted:#B9CCFF; --gold:#FEC329; --mint:#00EDCF; --pink:#F1AAFA; --bad:#ffb3c2;
+  --display:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --mono:ui-monospace,Menlo,Consolas,monospace; }
+*{box-sizing:border-box}
+body{margin:0;background:var(--night);color:#fff;font-family:var(--display);font-size:16px;line-height:1.45}
+main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:28px;margin:0 0 4px} h1 em{color:var(--mint)}
+.sub{color:var(--muted);margin:0 0 18px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
+.box h2{font-size:18px;margin:0 0 8px}
+.box p{margin:6px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:11px 16px;background:var(--mint);color:var(--blue);cursor:pointer}
+button.sec{background:transparent;color:#fff;border:1.5px solid var(--line)}
+button.warn{background:var(--pink);color:#3a0a40}
+button:disabled{opacity:.45;cursor:default}
+input{font:inherit;background:var(--night);color:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+input[type=file]{width:100%}
+label{display:block;font-size:14px;color:var(--muted);margin-top:10px}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:800;font-size:14px;background:var(--gold);color:var(--blue)}
+.tag.no{background:#41508a;color:#fff}
+.st{font-family:var(--mono);font-size:14px;color:var(--mint);min-height:1em}
+.st.bad{color:var(--bad)}
+.note{font-size:14px;color:var(--muted)}
+.res{display:grid;gap:6px;margin-top:8px}
+.res button{background:var(--night);color:#fff;border:1px solid var(--line);text-align:left;font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Admin · <em>Dar Salud en la Calle</em></h1>
+  <p class="sub">Solo funciona con tu cuenta de Google de administrador. Lo que cargues acá lo usan el juego de la calle y el de la oficina.</p>
+
+  <div class="box">
+    <h2>1 · Entrar</h2>
+    <p id="login-st" class="st">Cargando…</p>
+    <div class="row"><button id="btn-login">Entrar con Google</button><button class="sec" id="btn-logout" hidden>Salir</button></div>
+  </div>
+
+  <div id="panel" hidden>
+    <div class="box">
+      <h2>2 · Jugadores y DNI</h2>
+      <p>Elegí el archivo <b>jugadores-dni.csv</b> desde tu compu. El archivo se lee acá, en tu navegador, y va directo a la parte privada de Firebase.</p>
+      <input type="file" id="csv" accept=".csv,text/csv,text/plain">
+      <p id="csv-st" class="st"></p>
+      <div class="row"><button id="csv-go" disabled>Cargar jugadores</button></div>
+      <p class="note">Si alguien no tiene DNI en el archivo, igual aparece en la lista y entra con el comodín.</p>
+    </div>
+
+    <div class="box">
+      <h2>3 · Código comodín</h2>
+      <p>Si alguien no puede entrar con su DNI, escribís este código en su celular en lugar de los 4 números. Usá solo números, 6 o más.</p>
+      <div class="row"><input id="c-pin" inputmode="numeric" maxlength="12" style="width:200px" autocomplete="off"><button id="c-go">Guardar comodín</button></div>
+      <p id="c-st" class="st"></p>
+    </div>
+
+    <div class="box">
+      <h2>4 · Etapa</h2>
+      <p>Etapa actual: <span id="fase-tag" class="tag no">—</span></p>
+      <p class="note">En <b>BETA</b> cada uno juega las veces que quiera. En <b>FIESTA</b> hay una sola partida oficial por persona y el ranking pasa a ser el oficial. Vale para los dos juegos.</p>
+      <div class="row"><button id="f-beta">Poner en BETA</button><button class="warn" id="f-fiesta">Poner en FIESTA</button></div>
+      <p id="fase-st" class="st"></p>
+    </div>
+
+    <div class="box">
+      <h2>5 · Agregar o corregir una persona</h2>
+      <label for="p-nom">Nombre como aparece en el juego (apodo)</label><input id="p-nom" style="width:100%" placeholder="Ej: Luli Passaretti">
+      <label for="p-real">Nombre y apellido real</label><input id="p-real" style="width:100%" placeholder="Ej: Lucila Passaretti">
+      <label for="p-dni">Últimos 4 números del DNI (opcional)</label><input id="p-dni" inputmode="numeric" maxlength="4" style="width:140px" autocomplete="off">
+      <div class="row"><button id="p-go">Guardar persona</button></div>
+      <p id="p-st" class="st"></p>
+    </div>
+
+    <div class="box">
+      <h2>6 · Partidas del juego de la calle</h2>
+      <p id="cnt" class="st"></p>
+      <p><b>Liberar a una persona</b> (si se le cortó la partida oficial y querés que juegue de nuevo):</p>
+      <input id="l-q" style="width:100%" placeholder="Buscá el nombre" autocomplete="off">
+      <div class="res" id="l-res"></div>
+      <p id="l-st" class="st"></p>
+      <div class="row"><button class="sec" id="b-del">Borrar las partidas de prueba (beta) de la calle</button></div>
+      <p id="b-st" class="st"></p>
+    </div>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const say=(id,m,bad)=>{ const e=$(id); e.textContent=m; e.classList.toggle('bad',!!bad); };
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const slug=s=>norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||('p'+Date.now());
+function errTxt(e){ const c=e&&e.code||'';
+  if(c==='auth/unauthorized-domain') return 'Falta autorizar este sitio: en Firebase entrá a Authentication → Configuración → Dominios autorizados y agregá '+location.hostname;
+  if(c==='auth/operation-not-allowed'||c==='auth/configuration-not-found') return 'Falta activar Google: en Firebase entrá a Authentication → Método de acceso → Google → Habilitar.';
+  if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request') return 'Se cerró la ventana de Google. Probá de nuevo.';
+  if(c==='permission-denied') return 'Firebase no dejó guardar: esta cuenta no es la de administrador, o faltan publicar las reglas.';
+  return (e&&e.message)||String(e); }
+let db=null, auth=null, LISTA=[], FILAS=null;
+try{
+  if(!window.firebaseConfig||String(firebaseConfig.projectId).includes('PEGAR')) throw new Error('Falta firebase-config.js');
+  firebase.initializeApp(firebaseConfig); db=firebase.firestore(); auth=firebase.auth();
+}catch(e){ say('#login-st',e.message,true); }
+const D=p=>db.doc(p);
+async function cargarEstado(){ try{ const [e,l]=await Promise.all([D('config/estado').get(),D('config/lista').get()]);
+    const f=e.exists? e.data().fase : null; const t=$('#fase-tag'); t.textContent= f==='fiesta'?'FIESTA':f==='beta'?'BETA':'sin preparar'; t.className='tag'+(f?'':' no');
+    LISTA= l.exists&&Array.isArray(l.data().lista)? l.data().lista : [];
+    const [rb,rf]=await Promise.all([db.collection('ranking_calle_beta').get(),db.collection('ranking_calle').get()]);
+    say('#cnt',`Lista: ${LISTA.length} personas · Partidas de prueba (beta): ${rb.size} · Partidas oficiales (fiesta): ${rf.size}`);
+  }catch(e){ say('#cnt',errTxt(e),true); } }
+async function asegurarEstado(){ const r=D('config/estado'); const s=await r.get(); if(!s.exists) await r.set({fase:'beta',minSeg:120}); }
+if(auth){
+  auth.onAuthStateChanged(u=>{ $('#btn-login').hidden=!!u; $('#btn-logout').hidden=!u; $('#panel').hidden=!u;
+    say('#login-st', u? 'Entraste como '+u.email : 'Tocá "Entrar con Google" con tu cuenta de administrador.'); if(u) cargarEstado(); });
+  auth.getRedirectResult().catch(e=>say('#login-st',errTxt(e),true));
+}
+$('#btn-login').onclick=async()=>{ const p=new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({prompt:'select_account'});
+  try{ await auth.signInWithPopup(p); }catch(e){ if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment') return auth.signInWithRedirect(p); say('#login-st',errTxt(e),true); } };
+$('#btn-logout').onclick=()=>auth.signOut();
+
+// ---- CSV: id;nombre;real;codigo;dni4 (también acepta comas y columnas en otro orden si tienen encabezado)
+function parseCSV(txt){ txt=txt.replace(/^﻿/,''); const lines=txt.split(/\r?\n/).filter(l=>l.trim()); if(!lines.length) return [];
+  const sep=(lines[0].split(';').length>=lines[0].split(',').length)?';':',';
+  const split=l=>{ const out=[]; let cur='', q=false; for(const ch of l){ if(ch==='"'){ q=!q; continue; } if(ch===sep&&!q){ out.push(cur.trim()); cur=''; } else cur+=ch; } out.push(cur.trim()); return out; };
+  let head=split(lines[0]).map(norm); let rows=lines.slice(1).map(split);
+  if(!head.includes('nombre')){ rows=lines.map(split); head=['id','nombre','real','codigo','dni4']; }
+  const ix=k=>head.findIndex(h=>h===k||h.startsWith(k));
+  const I={id:ix('id'),nombre:ix('nombre'),real:ix('real'),codigo:ix('codigo'),dni:ix('dni')};
+  const seen=new Set(), out=[];
+  for(const r of rows){ const nombre=(r[I.nombre]||'').trim(); if(!nombre) continue;
+    let id=(I.id>=0&&r[I.id]||'').trim().replace(/[\/\s]+/g,'-'); if(!id) id=slug(nombre); while(seen.has(id)) id+='-2'; seen.add(id);
+    const dig=String(I.dni>=0? r[I.dni]||'' : '').replace(/\D/g,''); const pin=dig.length>=4? dig.slice(-4) : '';
+    out.push({id,nombre,real:(I.real>=0&&r[I.real]||nombre).trim(),codigo:(I.codigo>=0&&r[I.codigo]||'').trim(),pin}); }
+  return out; }
+$('#csv').onchange=async()=>{ const f=$('#csv').files[0]; FILAS=null; $('#csv-go').disabled=true; if(!f) return;
+  try{ FILAS=parseCSV(await f.text()); const sin=FILAS.filter(x=>!x.pin).length;
+    say('#csv-st',`${FILAS.length} personas en el archivo · ${FILAS.length-sin} con DNI · ${sin} sin DNI (entran con el comodín)`); $('#csv-go').disabled=!FILAS.length; }
+  catch(e){ say('#csv-st','No pude leer el archivo: '+e.message,true); } };
+async function escribir(ops){ for(let i=0;i<ops.length;i+=400){ const b=db.batch(); ops.slice(i,i+400).forEach(([p,d])=>b.set(D(p),d)); await b.commit(); } }
+$('#csv-go').onclick=async()=>{ if(!FILAS) return; $('#csv-go').disabled=true; say('#csv-st','Cargando…');
+  try{ await asegurarEstado(); const ops=[];
+    for(const x of FILAS){ ops.push(['jugadores/'+x.id,{nombre:x.nombre,real:x.real,codigo:x.codigo}]); if(x.pin) ops.push(['pines/'+x.id,{pin:x.pin}]); }
+    await escribir(ops); await D('config/lista').set({lista:FILAS.map(x=>({id:x.id,nombre:x.nombre,real:x.real,codigo:x.codigo}))});
+    say('#csv-st',`✓ Listo: ${FILAS.length} personas cargadas. Ya pueden entrar al juego con su nombre.`); $('#csv').value=''; FILAS=null; cargarEstado(); }
+  catch(e){ say('#csv-st',errTxt(e),true); $('#csv-go').disabled=false; } };
+
+$('#c-pin').oninput=()=>{ $('#c-pin').value=$('#c-pin').value.replace(/\D/g,''); };
+$('#c-go').onclick=async()=>{ const pin=$('#c-pin').value; if(pin.length<6) return say('#c-st','Tiene que tener 6 números o más.',true);
+  try{ await D('privado/comodin').set({pin}); $('#c-pin').value=''; say('#c-st','✓ Comodín guardado. Anotalo: por seguridad no se vuelve a mostrar.'); }catch(e){ say('#c-st',errTxt(e),true); } };
+
+async function ponerFase(f){ try{ await asegurarEstado(); await D('config/estado').set({fase:f},{merge:true}); say('#fase-st','✓ Etapa cambiada a '+f.toUpperCase()+'.'); cargarEstado(); }catch(e){ say('#fase-st',errTxt(e),true); } }
+$('#f-beta').onclick=()=>ponerFase('beta');
+$('#f-fiesta').onclick=()=>{ if(confirm('¿Pasar a FIESTA? Desde ahora cada uno tiene una sola partida oficial.')) ponerFase('fiesta'); };
+
+$('#p-dni').oninput=()=>{ $('#p-dni').value=$('#p-dni').value.replace(/\D/g,'').slice(0,4); };
+$('#p-go').onclick=async()=>{ const nombre=$('#p-nom').value.trim(), real=$('#p-real').value.trim()||nombre, pin=$('#p-dni').value;
+  if(!nombre) return say('#p-st','Falta el nombre.',true); if(pin&&pin.length!==4) return say('#p-st','El DNI tiene que tener 4 números.',true);
+  try{ await asegurarEstado(); const l=await D('config/lista').get(); const lista=l.exists&&Array.isArray(l.data().lista)? l.data().lista : [];
+    let p=lista.find(x=>norm(x.nombre)===norm(nombre)||norm(x.real)===norm(real)); const nuevo=!p;
+    if(!p){ let id=slug(nombre); while(lista.some(x=>x.id===id)) id+='-2'; p={id,nombre,real,codigo:''}; lista.push(p); } else { p.nombre=nombre; p.real=real; }
+    const ops=[['jugadores/'+p.id,{nombre:p.nombre,real:p.real,codigo:p.codigo||''}]]; if(pin) ops.push(['pines/'+p.id,{pin}]);
+    await escribir(ops); await D('config/lista').set({lista});
+    say('#p-st',`✓ ${nuevo?'Agregada':'Corregida'}: ${nombre}${pin?' (con DNI)':''}.`); $('#p-nom').value=$('#p-real').value=$('#p-dni').value=''; cargarEstado(); }
+  catch(e){ say('#p-st',errTxt(e),true); } };
+
+$('#l-q').oninput=()=>{ const q=norm($('#l-q').value), R=$('#l-res'); R.replaceChildren(); if(q.length<2) return;
+  LISTA.filter(p=>norm(p.nombre).includes(q)||norm(p.real).includes(q)).slice(0,6).forEach(p=>{ const b=document.createElement('button'); b.textContent='Liberar a '+p.nombre;
+    b.onclick=async()=>{ if(!confirm(`¿Liberar a ${p.nombre}? Se borra su partida oficial del juego de la calle y puede jugar de nuevo.`)) return;
+      try{ const bt=db.batch(); ['carreras_calle','inicios_calle','ranking_calle'].forEach(c=>bt.delete(D(c+'/'+p.id))); await bt.commit(); say('#l-st','✓ '+p.nombre+' puede volver a jugar.'); R.replaceChildren(); $('#l-q').value=''; cargarEstado(); }
+      catch(e){ say('#l-st',errTxt(e),true); } }; R.append(b); }); };
+
+$('#b-del').onclick=async()=>{ if(!confirm('¿Borrar todas las partidas de prueba (beta) del juego de la calle? Las oficiales no se tocan.')) return; say('#b-st','Borrando…');
+  try{ let n=0; for(const c of ['ranking_calle_beta','inicios_calle_beta','carreras_calle_beta']){ const s=await db.collection(c).get(); for(let i=0;i<s.docs.length;i+=400){ const b=db.batch(); s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref)); await b.commit(); } if(c==='ranking_calle_beta') n=s.size; }
+    say('#b-st',`✓ Borradas ${n} partidas de prueba.`); cargarEstado(); }
+  catch(e){ say('#b-st',errTxt(e),true); } };
+</script>
+</body>
+</html>
