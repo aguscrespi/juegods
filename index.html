@@ -243,7 +243,7 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
       <input class="inp" id="s-q" placeholder="Buscá tu nombre o apodo" autocomplete="off" aria-label="Buscá tu nombre o apodo">
       <div class="res" id="s-res"></div>
       <div class="sel" id="s-sel" hidden><span>Sos <b id="s-sel-n"></b></span><button id="s-sel-x">Cambiar</button></div>
-      <input class="inp pin" id="s-pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Últimos 4 números de tu DNI" aria-label="Últimos 4 números de tu DNI" hidden>
+      <input class="inp pin" id="s-pin" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Últimos 4 números de tu DNI" aria-label="Últimos 4 números de tu DNI" hidden>
       <p class="priv">Los 4 números del DNI se usan solo para que nadie juegue con tu nombre, y se borran después de la fiesta.</p>
     </div>
     <div class="lbl" id="l-char">1 · Elegí tu personaje</div>
@@ -822,7 +822,7 @@ function setupStart(){ const on=FASE==='beta'||FASE==='fiesta';
   const sv=loadRun(); if(on&&sv&&sv.fase===FASE&&!sv.done&&Date.now()-(sv.t0ms||sv.creado||0)<3*3600e3){ RESUME=sv; $('#s-resume').hidden=false; const L=CONFIG.historia.length;
     $('#s-resume-t').textContent= !sv.t0ms? `Hola, ${sv.nombre}. Ya validaste tu partida y todavía no arrancaste. Tocá para seguir.` : sv.mi>=L? `Hola, ${sv.nombre}. Terminaste el recorrido pero falta mandar tu tiempo al ranking.` : `Hola, ${sv.nombre}. Tenés una partida a medias: vas por la parada ${sv.mi+1} de ${L}. El reloj siguió corriendo.`; }
   readyStart(); }
-function pinVal(){ return ($('#s-pin').value||'').replace(/\D/g,'').slice(0,4); }
+function pinVal(){ return ($('#s-pin').value||'').replace(/\D/g,'').slice(0,12); }
 $('#s-q').addEventListener('input',()=>{ const q=norm($('#s-q').value), R=$('#s-res'); R.replaceChildren(); if(q.length<2) return;
   LISTA.filter(p=>norm(p.nombre).includes(q)||norm(p.real).includes(q)).slice(0,8).forEach(p=>{ const b=el('button','who'); b.append(el('b',null,p.nombre)); if(p.real&&norm(p.real)!==norm(p.nombre)) b.append(el('small',null,p.real));
     b.onclick=()=>{ ME=p; $('#s-sel-n').textContent=p.nombre; $('#s-sel').hidden=false; $('#s-q').hidden=true; R.replaceChildren(); $('#s-pin').hidden=false; $('#s-err').textContent=''; setTimeout(()=>{ try{ $('#s-pin').focus(); }catch(e){} },50); readyStart(); }; R.append(b); });
@@ -859,7 +859,7 @@ function drawChar(c,ch){ const g=c.getContext('2d'), w=c.width, h=c.height; g.cl
 /* ===== pantalla de inicio ===== */
 CONFIG.personajes.forEach((ch,i)=>{ const b=el('button','chr'); const c=document.createElement('canvas'); c.width=116; c.height=116; drawChar(c,ch); b.append(c, el('span',null,ch.nombre)); b.onclick=()=>{ CHAR=i; document.querySelectorAll('.chr').forEach((x,k)=>x.classList.toggle('sel',k===i)); readyStart(); }; $('#chars').append(b); });
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{ MODE=b.dataset.mode; document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('sel',x===b)); readyStart(); });
-function readyStart(){ const on=FASE==='beta'||FASE==='fiesta', who= !on || (ME&&pinVal().length===4); const ok=who&&MODE&&CHAR!=null; $('#go').disabled=!ok||FASE==='cargando';
+function readyStart(){ const on=FASE==='beta'||FASE==='fiesta', who= !on || (ME&&pinVal().length>=4); const ok=who&&MODE&&CHAR!=null; $('#go').disabled=!ok||FASE==='cargando';
   $('#go').textContent= FASE==='cargando'? 'Cargando…' : ok? '¡Arrancar!' : on&&!ME? 'Buscá tu nombre' : on&&pinVal().length<4? 'Poné los 4 números del DNI' : CHAR==null&&!MODE? 'Elegí personaje y modo' : CHAR==null? 'Elegí tu personaje' : 'Elegí cómo manejar'; }
 $('#go').onclick=async()=>{ ensureAudio(); if(FASE==='beta'||FASE==='fiesta'){ const g=$('#go'); g.disabled=true; g.textContent='Validando…'; const r=await crearCarrera(); if(!r.ok){ $('#s-err').textContent=r.msg; readyStart(); try{ $('#s-err').scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} return; } } else RUN=null; startGame(0); };
 $('#s-resume-go').onclick=()=>{ ensureAudio(); const sv=RESUME; RUN=sv; ME={id:sv.jid,nombre:sv.nombre,codigo:sv.codigo}; MODE=sv.modo; CHAR=sv.char??0;
