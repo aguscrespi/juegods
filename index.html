@@ -781,11 +781,11 @@ function saveRun(extra){ if(!RUN) return; Object.assign(RUN,extra||{},{fase:FASE
 function loadRun(){ try{ return JSON.parse(localStorage.getItem(SKEY)||'null'); }catch(e){ return null; } }
 function clearRun(){ try{ localStorage.removeItem(SKEY); }catch(e){} }
 async function initOnline(){ if(DB){ try{ const [e,l]=await Promise.all([DB.doc('config/estado').get(),DB.doc('config/lista').get()]);
-      FASE=(e.exists&&e.data().fase==='fiesta')?'fiesta':'beta'; LISTA=(l.exists&&Array.isArray(l.data().lista))? l.data().lista : []; }
+      LISTA=(l.exists&&Array.isArray(l.data().lista))? l.data().lista : []; FASE= !e.exists||!LISTA.length? 'sinlista' : e.data().fase==='fiesta'? 'fiesta' : 'beta'; }
     catch(err){ console.warn(err); FASE='prueba'; } }
   setupStart(); }
 function setupStart(){ const on=FASE==='beta'||FASE==='fiesta';
-  $('#s-fase').textContent= FASE==='fiesta'? 'Fiesta de fin de año' : FASE==='beta'? 'Beta: probá la competencia' : 'Modo prueba · sin ranking';
+  $('#s-fase').textContent= FASE==='fiesta'? 'Fiesta de fin de año' : FASE==='beta'? 'Beta: probá la competencia' : FASE==='sinlista'? 'Modo prueba · falta cargar la lista de jugadores en Firebase' : 'Modo prueba · sin ranking';
   $('#s-who').hidden=!on; $('#l-char').textContent=(on?'2':'1')+' · Elegí tu personaje'; $('#l-mode').textContent=(on?'3':'2')+' · Elegí cómo manejar';
   $('#s-tests').hidden=FASE==='fiesta';
   const sv=loadRun(); if(on&&sv&&sv.fase===FASE&&!sv.done&&Date.now()-(sv.t0ms||sv.creado||0)<3*3600e3){ RESUME=sv; $('#s-resume').hidden=false; const L=CONFIG.historia.length;
