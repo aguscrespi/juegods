@@ -268,14 +268,12 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
       <input class="inp pin" id="s-pin" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Últimos 4 números de tu DNI" aria-label="Últimos 4 números de tu DNI" hidden>
       <p class="priv">Los 4 números del DNI se usan solo para que nadie juegue con tu nombre, y se borran después de la fiesta.</p>
     </div>
-    <div class="lbl" id="l-char">1 · Elegí tu personaje</div>
-    <div class="chars" id="chars"></div>
-    <div class="lbl" id="l-mode">2 · Elegí cómo manejar</div>
+    <div class="lbl" id="l-mode">1 · Elegí cómo manejar</div>
     <div class="modes">
       <button class="mode" data-mode="facil"><b>Fácil</b><span>El auto va solo. En cada esquina tocás la flecha que brilla. No se choca.</span></button>
       <button class="mode" data-mode="dificil"><b>Difícil</b><span>Acelerás y frenás vos. Vas más rápido, pero cada choque suma 5 segundos.</span></button>
     </div>
-    <div class="row"><button class="btn primary" id="go" disabled>Elegí personaje y modo</button></div>
+    <div class="row"><button class="btn primary" id="go" disabled>Elegí cómo manejar</button></div>
     <p class="err" id="s-err" role="alert"></p>
     <div class="tests" id="s-tests"><button data-k="0">🧪 Insumos</button><button data-k="1">🧪 Presión</button><button data-k="2">🧪 Siglas</button><button data-k="4">🧪 Viaje urgente</button></div>
   </div>
@@ -886,7 +884,7 @@ async function initOnline(){ if(DB){ try{ const [e,l]=await Promise.all([DB.doc(
   setupStart(); }
 function setupStart(){ const on=FASE==='beta'||FASE==='fiesta';
   $('#s-fase').textContent= FASE==='fiesta'? 'Fiesta de fin de año' : FASE==='beta'? 'Beta: probá la competencia' : FASE==='sinlista'? 'Modo prueba · falta cargar la lista de jugadores en Firebase' : 'Modo prueba · sin ranking';
-  $('#s-who').hidden=!on; $('#l-char').textContent=(on?'2':'1')+' · Elegí tu personaje'; $('#l-mode').textContent=(on?'3':'2')+' · Elegí cómo manejar';
+  $('#s-who').hidden=!on; $('#l-mode').textContent=(on?'2':'1')+' · Elegí cómo manejar';
   $('#s-tests').hidden=FASE==='fiesta';
   const sv=loadRun(); if(on&&sv&&sv.fase===FASE&&!sv.done&&Date.now()-(sv.t0ms||sv.creado||0)<3*3600e3){ RESUME=sv; $('#s-resume').hidden=false; const L=CONFIG.historia.length;
     $('#s-resume-t').textContent= !sv.t0ms? `Hola, ${sv.nombre}. Ya validaste tu partida y todavía no arrancaste. Tocá para seguir.` : sv.mi>=L? `Hola, ${sv.nombre}. Terminaste el recorrido pero falta mandar tu tiempo al ranking.` : `Hola, ${sv.nombre}. Tenés una partida a medias: vas por la parada ${sv.mi+1} de ${L}. El reloj siguió corriendo.`; }
@@ -926,10 +924,10 @@ function drawChar(c,ch){ const g=c.getContext('2d'), w=c.width, h=c.height; g.cl
   g.fillStyle='#1b1b1f'; g.beginPath(); g.arc(w*.44,h*.44,w*.02,0,7); g.arc(w*.56,h*.44,w*.02,0,7); g.fill(); g.strokeStyle='#7a3b2e'; g.lineWidth=w*.015; g.beginPath(); g.arc(w/2,h*.49,w*.05,.2,Math.PI-.2); g.stroke(); g.restore(); }
 
 /* ===== pantalla de inicio ===== */
-CONFIG.personajes.forEach((ch,i)=>{ const b=el('button','chr'); const c=document.createElement('canvas'); c.width=116; c.height=116; drawChar(c,ch); b.append(c, el('span',null,ch.nombre)); b.onclick=()=>{ CHAR=i; document.querySelectorAll('.chr').forEach((x,k)=>x.classList.toggle('sel',k===i)); readyStart(); }; $('#chars').append(b); });
+CHAR=0;   // ya no se elige personaje: cada uno juega con su nombre
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{ MODE=b.dataset.mode; document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('sel',x===b)); readyStart(); });
-function readyStart(){ const on=FASE==='beta'||FASE==='fiesta', who= !on || (ME&&pinVal().length>=4); const ok=who&&MODE&&CHAR!=null; $('#go').disabled=!ok||FASE==='cargando';
-  $('#go').textContent= FASE==='cargando'? 'Cargando…' : ok? '¡Arrancar!' : on&&!ME? 'Buscá tu nombre' : on&&pinVal().length<4? 'Poné los 4 números del DNI' : CHAR==null&&!MODE? 'Elegí personaje y modo' : CHAR==null? 'Elegí tu personaje' : 'Elegí cómo manejar'; }
+function readyStart(){ const on=FASE==='beta'||FASE==='fiesta', who= !on || (ME&&pinVal().length>=4); const ok=who&&MODE; $('#go').disabled=!ok||FASE==='cargando';
+  $('#go').textContent= FASE==='cargando'? 'Cargando…' : ok? '¡Arrancar!' : on&&!ME? 'Buscá tu nombre' : on&&pinVal().length<4? 'Poné los 4 números del DNI' : 'Elegí cómo manejar'; }
 $('#go').onclick=async()=>{ ensureAudio(); if(FASE==='beta'||FASE==='fiesta'){ const g=$('#go'); g.disabled=true; g.textContent='Validando…'; const r=await crearCarrera(); if(!r.ok){ $('#s-err').textContent=r.msg; readyStart(); try{ $('#s-err').scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} return; } } else RUN=null; startGame(0); };
 $('#s-resume-go').onclick=()=>{ ensureAudio(); const sv=RESUME; RUN=sv; ME={id:sv.jid,nombre:sv.nombre,codigo:sv.codigo}; MODE=sv.modo; CHAR=sv.char??0;
   if(!sv.t0ms) return startGame(0); if(sv.mi>=CONFIG.historia.length){ results=Object.assign({},sv.results||{}); crashes=sv.crashes|0; t0=performance.now()-Math.max(0,Date.now()-sv.t0ms); $('#start').hidden=true; return finish(); } startGame(sv.mi,false,sv); };
@@ -1113,7 +1111,7 @@ function score(){ const got=['insumos','presion','siglas','paliativo'].reduce((a
   const choque=crashes*(CONFIG.modos.dificil.choque); const penal=(MAXP-got)*CONFIG.penalPorPunto; return {real,got,choque,penal,final:real+choque+penal}; }
 function finish(){ callar(); t1=performance.now(); playing=false; paused=true; showMarks(false); chev.count=0; $('#hud').hidden=true; $('#ctl').hidden=true; $('#urg').hidden=true; $('#pax').hidden=true;
   const r=score(), ch=CONFIG.personajes[CHAR], c=$('#final-in'); c.replaceChildren();
-  c.append(el('div','eyebrow','Fin del recorrido · modo '+CONFIG.modos[MODE].nombre)); const h1=el('h1'); h1.append('¡Gran día, ', el('em',null, RUN? RUN.nombre.split(' ')[0] : ch.nombre.toLowerCase()), '!'); c.append(h1);
+  c.append(el('div','eyebrow','Fin del recorrido · modo '+CONFIG.modos[MODE].nombre)); const h1=el('h1'); if(RUN) h1.append('¡Gran día, ', el('em',null, RUN.nombre.split(' ')[0]), '!'); else h1.append('¡Gran ', el('em',null,'día'), '!'); c.append(h1);
   const me=el('div','me'); const cv=document.createElement('canvas'); cv.width=108; cv.height=108; drawChar(cv,ch); const t=el('div'); t.append(el('b',null,ch.nombre), el('small',null,'Recorriste toda la ciudad con el auto de Dar Salud.')); me.append(cv,t); c.append(me);
   const big=el('div','tfinal'); const bigV=el('div','v',mmssd(r.final)), bigK=el('div','k','Tu tiempo final'); big.append(bigK,bigV); c.append(big); const rs=el('p','rank-st'); c.append(rs);
   const ul=el('ul','brk'); [['Tiempo manejando y en las paradas',mmssd(r.real)],['Choques'+(MODE==='dificil'?` (${crashes})`:''),'+'+r.choque+' s'],[`Puntos: ${r.got} de ${MAXP}`,'+'+Math.round(r.penal)+' s']].forEach(([k,v])=>{ const li=el('li'); li.append(el('span',null,k),el('span',null,v)); ul.append(li); }); c.append(ul);
