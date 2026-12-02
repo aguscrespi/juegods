@@ -143,6 +143,7 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 .ph-bub{position:relative;background:#fff;color:#0b1f4d;border-radius:4px 16px 16px 16px;padding:10px 12px 8px;font-size:17px;line-height:1.4;max-width:92%;box-shadow:0 1px 2px rgba(0,0,0,.15);animation:phb .3s .25s both ease-out;}
 @keyframes phb{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
 .ph-bub{display:flex;flex-direction:column;gap:4px}
+.ph-bub span{white-space:pre-line}
 .ph-bub small{align-self:flex-end;font-size:11px;color:#6b7a99}
 .ph-safe{color:#cfe0ff;font-size:13px;text-align:center;margin:12px 4px 10px;line-height:1.35}
 .phone .btn{width:100%}
@@ -334,7 +335,8 @@ const CONFIG={
   },
   plaza:[2,4],
   personas:{ 'Toti':'#0032A1','Osvaldito':'#7a5534','Doña Elsa':'#b05fc4','Sofía':'#00a896','Mesa de entradas':'#4b5563','Romina':'#d4a017','Graciela':'#8a1f3d','Énfasis':'#0f766e' },
-  inicio:{ quien:'Toti', texto:'¡Buen día! Hoy salís a la calle con el auto de Dar Salud. Primero pasá por el depósito: Osvaldito te tiene los insumos.' },
+  // {nombre} se reemplaza por el nombre del que juega (en modo prueba queda vacío)
+  inicio:{ quien:'Toti', texto:'Buen día{nombre}, hoy necesitamos que nos des una mano para hacer varias cosas, ¿podrás?\nComo primer tarea, pasá por el Depósito que Ova te va a dar unos insumos para llevar a un paciente.' },
   llamada:{ quien:'Romina', texto:'¡Hola! Te habla Romina, de Énfasis. Tenemos un paciente que nos necesita urgente. ¿Nos pasás a buscar con Jorge?' },
   historia:[
     { parada:'deposito', mision:'Buscá los insumos en el depósito', habla:'Osvaldito',
@@ -954,7 +956,7 @@ function showTuto(first,jump){ paused=true; const c=$('#tuto-card'); c.replaceCh
     : [['El auto ','va solo','.'],['Cuando llegás a una esquina, tocá la ','flecha que brilla',' para elegir por dónde seguir.'],['Si no tocás nada, ','el auto te espera',' en la esquina.'],['Seguí las ','flechas amarillas',' del piso y el mapita de arriba.']];
   items.forEach(parts=>{ const li=el('li'); parts.forEach((p,i)=>li.append(i%2? el('b',null,p) : p)); ul.append(li); }); c.append(ul);
   const go=el('button','btn primary', first? '¡A arrancar! (empieza el reloj)' : '¡Entendido!'); c.append(go); $('#tuto').hidden=false;
-  go.onclick=()=>{ $('#tuto').hidden=true; ensureAudio(); if(first){ if(jump){ t0=performance.now(); crashCool=1.5; } if(jump){ arriving=true; setTimeout(()=>{ arriving=false; openStop(); },300); paused=true; } else mensaje(CONFIG.inicio.quien,CONFIG.inicio.texto,()=>{ t0=performance.now(); crashCool=1.5; if(RUN) marcarInicio(); }); } else paused=false; replan(); }; }
+  go.onclick=()=>{ $('#tuto').hidden=true; ensureAudio(); if(first){ if(jump){ t0=performance.now(); crashCool=1.5; } if(jump){ arriving=true; setTimeout(()=>{ arriving=false; openStop(); },300); paused=true; } else mensaje(CONFIG.inicio.quien,CONFIG.inicio.texto.replace('{nombre}',RUN&&RUN.nombre? ' '+RUN.nombre.split(' ')[0] : ''),()=>{ t0=performance.now(); crashCool=1.5; if(RUN) marcarInicio(); }); } else paused=false; replan(); }; }
 $('#b-help').onclick=()=>{ if(!playing||paused) return; showTuto(false); };
 $('#b-snd').onclick=()=>{ MUTE=!MUTE; $('#b-snd').textContent=MUTE?'🔇':'🔊'; if(MUTE) callar(); else { ensureAudio(); beep(); } };
 
