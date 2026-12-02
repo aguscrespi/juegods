@@ -59,7 +59,9 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .tb.rec b{color:var(--gold)}
 .tb.on{background:var(--mint);border-color:var(--mint);color:var(--blue);animation:none;box-shadow:none}
 .tb.on small{color:var(--blue)}
-.tb:disabled{opacity:.25}
+.tb.off{opacity:.35}
+.tb.ok{animation:tbok .35s ease-out}
+@keyframes tbok{40%{transform:scale(1.12)}}
 .tb:active{transform:scale(.95)}
 @keyframes glow{50%{box-shadow:0 0 0 9px rgba(254,195,41,.18),0 8px 26px rgba(254,195,41,.5)}}
 .pedals{display:flex;flex-direction:column;gap:8px;align-items:stretch;pointer-events:auto;width:92px}
@@ -130,6 +132,20 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 .talk.resu .cierre{font-weight:800;color:var(--blue);margin-top:2px}
 .v2{border:2px dashed var(--gold);border-radius:12px;padding:10px 12px;font-size:14px;color:#fff;margin:10px 0}
 .v2 b{color:var(--gold)}
+.phone{width:min(340px,90vw);background:#0b1430;border:3px solid #33447a;border-radius:36px;padding:10px 12px 16px;box-shadow:0 20px 50px rgba(0,0,0,.55);animation:phin .35s ease-out}
+@keyframes phin{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.ph-top{display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:13px;font-weight:700;padding:2px 10px 8px}
+.ph-isla{width:70px;height:18px;border-radius:12px;background:#000}
+.ph-head{display:flex;gap:10px;align-items:center;background:#16244d;border-radius:16px 16px 0 0;padding:10px 12px}
+.ph-head .av{width:40px;height:40px;font-size:16px}
+.ph-who{display:flex;flex-direction:column;color:#fff} .ph-who b{font-size:17px} .ph-who small{font-size:12px;color:var(--mint)}
+.ph-chat{background:#e8edf7;border-radius:0 0 16px 16px;padding:16px 12px 14px;min-height:120px}
+.ph-bub{position:relative;background:#fff;color:#0b1f4d;border-radius:4px 16px 16px 16px;padding:10px 12px 8px;font-size:17px;line-height:1.4;max-width:92%;box-shadow:0 1px 2px rgba(0,0,0,.15);animation:phb .3s .25s both ease-out;}
+@keyframes phb{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+.ph-bub{display:flex;flex-direction:column;gap:4px}
+.ph-bub small{align-self:flex-end;font-size:11px;color:#6b7a99}
+.ph-safe{color:#cfe0ff;font-size:13px;text-align:center;margin:12px 4px 10px;line-height:1.35}
+.phone .btn{width:100%}
 .gicon{font-size:46px;line-height:1;text-align:center;margin:4px 0}
 .ring{animation:ringc .5s infinite}
 @keyframes ringc{50%{transform:rotate(-12deg)}}
@@ -267,6 +283,13 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 
 <div id="tuto" class="screen" hidden><div class="card" id="tuto-card"></div></div>
 <div id="card" class="screen" hidden><div class="card" id="card-in"></div></div>
+<div id="phone" class="screen" hidden><div class="phone" role="dialog" aria-label="Mensaje nuevo">
+  <div class="ph-top"><span id="ph-hora">9:41</span><span class="ph-isla"></span><span>📶 🔋</span></div>
+  <div class="ph-head" id="ph-head"></div>
+  <div class="ph-chat" id="ph-chat"></div>
+  <p class="ph-safe">🚐 Paraste para leerlo. Nunca leas el celular mientras manejás.</p>
+  <button class="btn primary" id="ph-ok">Leído ✓ ¡Vamos!</button>
+</div></div>
 <div id="call" class="screen" hidden><div class="card" id="call-in"></div></div>
 <div id="final" class="screen" hidden><div class="card" id="final-in"></div></div>
 
@@ -817,11 +840,14 @@ function bestHeading(){ const st=curStop(); if(!st) return; const a=planFromEdge
   if(b&&a&&b.len+1<a.len){ P.ai+=DIRS[P.d][0]; P.aj+=DIRS[P.d][1]; P.d=opp(P.d); P.s=S-P.s; pose(P); return true; } return false; }
 
 /* ===== controles ===== */
-const TB=[...document.querySelectorAll('.tb')];
+const TB=[...document.querySelectorAll('.tb[data-m]')];
 function refreshTurns(){ const [bi,bj,d]=nextNode(); const vm=validMoves(bi,bj,d); const rec= !P.turn&&plan&&!plan.direct? plan.rec : null;
-  TB.forEach(b=>{ const m=b.dataset.m; b.disabled=!vm.includes(m)||(plan&&plan.direct&&!P.turn); b.classList.toggle('rec',m===rec&&!queued); b.classList.toggle('on',m===queued); }); }
-function press(m){ if(!playing||paused) return; ensureAudio(); const [bi,bj,d]=nextNode(); if(!validMoves(bi,bj,d).includes(m)){ toast('Por ahí no se puede',1400); return; }
-  queued= queued===m && MODE==='dificil'? null : m; beep(620,.06,'square',.04); refreshTurns(); }
+  TB.forEach(b=>{ const m=b.dataset.m, off=!vm.includes(m)||(plan&&plan.direct&&!P.turn); b.classList.toggle('off',off); b.setAttribute('aria-disabled',off); b.classList.toggle('rec',m===rec&&!queued); b.classList.toggle('on',m===queued); }); }
+function press(m){ if(!playing||paused) return; ensureAudio();
+  if(plan&&plan.direct&&!P.turn){ toast('Ahora no hace falta doblar: seguí derecho',1700); return; }
+  const [bi,bj,d]=nextNode(); if(!validMoves(bi,bj,d).includes(m)){ toast('Por ahí no se puede en esta esquina',1600); return; }
+  const igual=queued===m; queued=m; beep(igual?520:620,.06,'square',.04); refreshTurns();   // tocar de nuevo la misma flecha no la cancela
+  const b=TB.find(x=>x.dataset.m===m); if(b){ b.classList.remove('ok'); void b.offsetWidth; b.classList.add('ok'); } }
 TB.forEach(b=>b.addEventListener('pointerdown',e=>{ e.preventDefault(); press(b.dataset.m); }));
 function pedal(elm,set){ elm.addEventListener('pointerdown',e=>{ e.preventDefault(); ensureAudio(); set(true); elm.classList.add('down'); try{ elm.setPointerCapture(e.pointerId); }catch(_){} });
   for(const ev of ['pointerup','pointercancel','lostpointercapture']) elm.addEventListener(ev,()=>{ set(false); elm.classList.remove('down'); }); }
@@ -835,6 +861,11 @@ addEventListener('blur',()=>{ gas=brk=false; for(const k in KEYS) KEYS[k]=false;
 let toastT=0; function toast(m,ms=2200,bad){ const t=$('#toast'); t.textContent=m; t.classList.toggle('bad',!!bad); t.hidden=false; t.style.opacity=1; clearTimeout(toastT); toastT=setTimeout(()=>{ t.style.opacity=0; setTimeout(()=>t.hidden=true,300); },ms); }
 function avatar(quien){ const a=el('div','av',quien.split(' ').map(x=>x[0]).join('').slice(0,2)); a.style.background=CONFIG.personas[quien]||'#0032A1'; return a; }
 function talk(quien,texto,cls){ const w=el('div','talk'+(cls?' '+cls:'')); const tx=el('div','tx'); tx.append(el('b',null,quien), el('span',null,texto)); w.append(avatar(quien),tx); return w; }
+function mensaje(quien,texto,fin){ paused=true; gas=brk=false; const hora=new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  $('#ph-hora').textContent=hora; const who=el('div','ph-who'); who.append(el('b',null,quien), el('small',null,'en línea')); $('#ph-head').replaceChildren(avatar(quien),who);
+  const b=el('div','ph-bub'); b.append(el('span',null,texto), el('small',null,hora+' ✓✓')); $('#ph-chat').replaceChildren(b);
+  $('#phone').hidden=false; beep(980,.08,'sine',.05); setTimeout(()=>beep(1180,.08,'sine',.05),120); vibrar([60,60,60]);
+  $('#ph-ok').onclick=()=>{ $('#phone').hidden=true; ensureAudio(); paused=false; replan(); if(fin) fin(); }; }
 let msgT=0; function banner(quien,texto,ms=7500){ const m=$('#msg'); m.replaceChildren(avatar(quien)); const tx=el('div','tx'); tx.append(el('b',null,quien+' te escribió'), el('span',null,texto)); m.append(tx); m.hidden=false; beep(980,.08,'sine',.05); setTimeout(()=>beep(1180,.08,'sine',.05),120);
   clearTimeout(msgT); msgT=setTimeout(()=>m.hidden=true,ms); m.onclick=()=>{ m.hidden=true; }; }
 
@@ -925,7 +956,7 @@ function showTuto(first,jump){ paused=true; const c=$('#tuto-card'); c.replaceCh
     : [['El auto ','va solo','.'],['Cuando llegás a una esquina, tocá la ','flecha que brilla',' para elegir por dónde seguir.'],['Si no tocás nada, ','el auto te espera',' en la esquina.'],['Seguí las ','flechas amarillas',' del piso y el mapita de arriba.']];
   items.forEach(parts=>{ const li=el('li'); parts.forEach((p,i)=>li.append(i%2? el('b',null,p) : p)); ul.append(li); }); c.append(ul);
   const go=el('button','btn primary', first? '¡A arrancar! (empieza el reloj)' : '¡Entendido!'); c.append(go); $('#tuto').hidden=false;
-  go.onclick=()=>{ $('#tuto').hidden=true; ensureAudio(); if(first){ t0=performance.now(); crashCool=1.5; if(RUN&&!jump) marcarInicio(); if(jump){ arriving=true; setTimeout(()=>{ arriving=false; openStop(); },300); paused=true; } else { paused=false; banner(CONFIG.inicio.quien,CONFIG.inicio.texto); } } else paused=false; replan(); }; }
+  go.onclick=()=>{ $('#tuto').hidden=true; ensureAudio(); if(first){ if(jump){ t0=performance.now(); crashCool=1.5; } if(jump){ arriving=true; setTimeout(()=>{ arriving=false; openStop(); },300); paused=true; } else mensaje(CONFIG.inicio.quien,CONFIG.inicio.texto,()=>{ t0=performance.now(); crashCool=1.5; if(RUN) marcarInicio(); }); } else paused=false; replan(); }; }
 $('#b-help').onclick=()=>{ if(!playing||paused) return; showTuto(false); };
 $('#b-snd').onclick=()=>{ MUTE=!MUTE; $('#b-snd').textContent=MUTE?'🔇':'🔊'; if(MUTE) callar(); else { ensureAudio(); beep(); } };
 
@@ -1069,7 +1100,7 @@ function resumenDia(quien,cierre){ const R=CONFIG.resumen, w=el('div','talk resu
 function next(){ const h=H(); mi++; queued=null; if(RUN) saveRun({mi,results,crashes}); if(mi>=CONFIG.historia.length) return finish();
   if(h.luego==='llamada'){ preCall=true; setTimeout(()=>{ if(playing&&preCall) incomingCall(); },4200); }
   if(bestHeading()) camSnap=true; setPin(curStop()); replan(); crashCool=Math.max(crashCool,1.2); paused=false; hud(true);
-  if(h.despues) setTimeout(()=>banner(h.despues.quien,h.despues.texto),500);
+  if(h.despues) setTimeout(()=>{ if(playing) mensaje(h.despues.quien,h.despues.texto); },500);
   if(h.urgente){ const T=Math.round(plan.len/(MODE==='facil'?6:9)+12); urg={t0:performance.now(),T,done:false}; $('#urg').hidden=false; $('#pax').hidden=false; toast(`¡Urgente! Tenés ${mmss(T)} para llegar`,3200); }
   else toast(H().mision,3000); }
 function incomingCall(){ paused=true; gas=brk=false; const c=$('#call-in'); c.replaceChildren(el('div','eyebrow','Llamada entrante'), el('div','gicon ring','📞'), el('h2',null,'Te llaman de Énfasis'), talk(CONFIG.llamada.quien,CONFIG.llamada.texto,'call'));
@@ -1179,7 +1210,7 @@ NPC.forEach(spawnNPC); requestAnimationFrame(loop); initOnline();
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(redrawSigns);
 
 /* gancho para pruebas automáticas */
-window.DSC={ info:()=>({mi,preCall,playing,paused,mode:MODE,rec:!P.turn&&plan&&plan.rec,direct:plan&&plan.direct,queued,waiting:P.waiting,v:P.v,x:P.x,z:P.z,len:plan&&plan.len,crashes,card:!$('#card').hidden,call:!$('#call').hidden,final:!$('#final').hidden,tuto:!$('#tuto').hidden,results}),
+window.DSC={ info:()=>({mi,preCall,playing,paused,mode:MODE,rec:!P.turn&&plan&&plan.rec,direct:plan&&plan.direct,queued,waiting:P.waiting,v:P.v,x:P.x,z:P.z,len:plan&&plan.len,crashes,card:!$('#card').hidden,call:!$('#call').hidden,final:!$('#final').hidden,tuto:!$('#tuto').hidden,phone:!$('#phone').hidden,results}),
   press, finishGame:(sc)=>{ if(curDone) curDone(sc,'(prueba automática)'); }, view:(a)=>{ camOv=a; }, lockQ:()=>{ fpsDone=true; }, gt:()=>GT, ri:()=>({fps:LASTFPS,shadows:SHADOWS,calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures}), legs:()=>{ const H=CONFIG.historia; const out=[]; let prev=CONFIG.paradas.sede; for(const h of H){ const st=CONFIG.paradas[h.parada]; const a=planFromEdge(prev.a[0],prev.a[1],prev.d,prev.t*S,st), b=planFromEdge(prev.a[0]+DIRS[prev.d][0],prev.a[1]+DIRS[prev.d][1],opp(prev.d),(1-prev.t)*S,st); out.push([h.parada,Math.round(Math.min(a.len,b.len))]); prev=st; } return out; }, speed:k=>{ TS=k; }, sfx:k=>{ ensureAudio(); ({choque:sndChoque,chirrido:()=>sndChirrido(1),pera:sndPera,bocina:sndBocina,grito:()=>reaccionChoque(NPC[0])})[k](); return actx&&actx.state; }, motor:()=>eng? {gain:eng.g.gain.value,freq:eng.o1.frequency.value} : null, gas:v=>{ gas=v; }, brk:v=>{ brk=v; }, score };
 }
 </script>
