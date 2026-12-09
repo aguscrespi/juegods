@@ -50,6 +50,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #ctl{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:0 12px calc(env(safe-area-inset-bottom,0px) + 14px);pointer-events:none}
 #ctl-msg{text-align:center;margin:0 auto 8px;max-width:340px;font-weight:800;font-size:15px;background:rgba(0,26,87,.82);border:1px solid var(--line);border-radius:999px;padding:6px 14px;width:max-content;max-width:calc(100% - 20px)}
 #ctl-msg:empty{display:none}
+#ctl-msg.alerta{background:#e5484d;border-color:#fff;color:#fff;font-size:17px;animation:alerta .5s ease-in-out infinite alternate}
+@keyframes alerta{to{transform:scale(1.06)}}
+body.auto .turns{width:100%;justify-content:space-between}body.auto .tb{width:118px;height:104px}body.auto .tb b{font-size:40px}
+.tu-demo.auto{justify-content:space-between}
 .ctl-row{display:flex;justify-content:center;align-items:flex-end;gap:12px}
 .turns{display:flex;gap:12px;pointer-events:auto}
 .tb{width:96px;height:96px;border-radius:24px;border:2px solid rgba(255,255,255,.55);background:rgba(0,26,87,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;transition:transform .1s,background .15s}
@@ -348,7 +352,11 @@ const pick=a=>a[Math.floor(R0()*a.length)];
    CONFIGURACIÓN — lo que se cambia sin tocar el resto
    ===================================================================== */
 const CONFIG={
+  // Cómo se maneja: 'auto' = el auto va y dobla solo, vos esquivás autos cambiando de carril (un solo ranking).
+  // 'facil' = Fácil para todos (flechas en cada esquina). 'elegir' = cada uno elige Fácil o Difícil (como antes).
+  manejo:'auto',
   modos:{
+    auto:   { nombre:'Esquivá', crucero:7.5, giro:5.5, cambio:.35, obst:.75, dist:18 },   // cambio: segundos para cambiar de carril · obst: probabilidad de un auto en cada cuadra · dist: metros adelante
     facil:  { nombre:'Fácil',   crucero:8.5, giro:5.5 },
     dificil:{ nombre:'Difícil', max:16, acel:5, freno:12, giro:8, choque:5 }
   },
@@ -604,7 +612,7 @@ function mkVeh(ai,aj,d,s){ return { ai,aj,d,s,turn:null,v:0,x:0,z:0,hx:1,hz:0,wa
 function pose(V){
   if(V.turn){ const T=V.turn, t=T.t, u=1-t; V.x=u*u*T.p0x+2*u*t*T.cx+t*t*T.p2x; V.z=u*u*T.p0z+2*u*t*T.cz+t*t*T.p2z;
     const hx=2*u*(T.cx-T.p0x)+2*t*(T.p2x-T.cx), hz=2*u*(T.cz-T.p0z)+2*t*(T.p2z-T.cz), l=Math.hypot(hx,hz)||1; V.hx=hx/l; V.hz=hz/l; }
-  else { const D=DIRS[V.d], Rr=DIRS[rightOf(V.d)]; V.x=V.ai*S+D[0]*V.s+Rr[0]*LANE; V.z=V.aj*S+D[1]*V.s+Rr[1]*LANE; V.hx=D[0]; V.hz=D[1]; } }
+  else { const D=DIRS[V.d], Rr=DIRS[rightOf(V.d)], o=(V.off==null?1:V.off)*LANE; V.x=V.ai*S+D[0]*V.s+Rr[0]*o; V.z=V.aj*S+D[1]*V.s+Rr[1]*o; V.hx=D[0]; V.hz=D[1]; } }
 function startTurn(V,m){ const d=V.d, d2=turnDir(d,m), bi=V.ai+DIRS[d][0], bj=V.aj+DIRS[d][1], Bx=bi*S, Bz=bj*S, r1=DIRS[rightOf(d)], r2=DIRS[rightOf(d2)];
   const p0x=Bx-DIRS[d][0]*R+r1[0]*LANE, p0z=Bz-DIRS[d][1]*R+r1[1]*LANE, p2x=Bx+DIRS[d2][0]*R+r2[0]*LANE, p2z=Bz+DIRS[d2][1]*R+r2[1]*LANE;
   let cx,cz; if(m==='S'){ cx=(p0x+p2x)/2; cz=(p0z+p2z)/2; } else { cx=Bx+(r1[0]+r2[0])*LANE; cz=Bz+(r1[1]+r2[1])*LANE; }
@@ -916,7 +924,7 @@ const shadow=new THREE.Mesh(new THREE.PlaneGeometry(2.3,4.7),new THREE.MeshBasic
 /* ===== tránsito (instanciado) ===== */
 const FLEET=[fleet('sedan',9),fleet('hatch',7)]; const NPC_N=16, NCOL=[0xc62f3a,0xe8e9ea,0x3b3f46,0x2b5fcf,0xd9b23a,0x7a7f87,0x1f8f6a,0x7b1f36,0xe07b28,0x4a3e7a,0xf2f2f2,0x22262c];
 const NPC=[]; const dummy=new THREE.Object3D(); const nr=rng(77);
-function npcDecide(V){ const bi=V.ai+DIRS[V.d][0], bj=V.aj+DIRS[V.d][1], vm=validMoves(bi,bj,V.d); const r=nr(); return r<.5&&vm.includes('S')? 'S' : vm[Math.floor(nr()*vm.length)]; }
+function npcDecide(V){ const bi=V.ai+DIRS[V.d][0], bj=V.aj+DIRS[V.d][1]; let vm=validMoves(bi,bj,V.d); const CL=CALLE_LIBRE; if(CL&&bi===CL.ai&&bj===CL.aj){ const f=vm.filter(m=>turnDir(V.d,m)!==CL.d); if(f.length) vm=f; } const r=nr(); return r<.5&&vm.includes('S')? 'S' : vm[Math.floor(nr()*vm.length)]; }
 function spawnNPC(V){ let ai,aj,d; do{ ai=Math.floor(nr()*7); aj=Math.floor(nr()*7); d=Math.floor(nr()*4); }while(!inGrid(ai+DIRS[d][0],aj+DIRS[d][1]) || (Math.hypot(ai*S-P.x,aj*S-P.z)<60));
   V.ai=ai; V.aj=aj; V.d=d; V.s=R+nr()*(S-2*R-2); V.turn=null; V.waiting=false; pose(V); }
 { let k=0; FLEET.forEach(F=>{ for(let i=0;i<F.n;i++,k++){ const V=mkVeh(0,0,0,R); V.cru=6.5+nr()*2.5; V.v=V.cru; V.ghost=0; V.F=F; V.idx=i; V.decide=()=>npcDecide(V); NPC.push(V); F.paint.setColorAt(i,LIN(NCOL[k%NCOL.length])); } F.paint.instanceColor.needsUpdate=true; }); }
@@ -975,8 +983,21 @@ let t0=0, t1=0, crashes=0, crashCool=0, urg=null, results={}, gas=false, brk=fal
 const P=mkVeh(3,3,0,CONFIG.paradas.sede.t*S+2);
 P.decide=()=>{ const bi=P.ai+DIRS[P.d][0], bj=P.aj+DIRS[P.d][1], vm=validMoves(bi,bj,P.d);
   if(queued&&vm.includes(queued)){ const m=queued; queued=null; beep(760,.07,'triangle'); return m; }
+  if(MODE==='auto'){ const r= plan&&!plan.direct? plan.rec : null; return r&&vm.includes(r)? r : vm.includes('S')? 'S' : vm[0]; }
   if(MODE==='dificil'&&vm.includes('S')) return 'S'; return null; };
-P.onEdge=()=>{ replan(); };
+P.onEdge=()=>{ replan(); if(MODE==='auto') ponerObstaculo(); };
+P.off=1; P.laneT=1;
+// Modo esquivar: en cada cuadra puede aparecer un auto parado o lento en tu carril
+let frenoT=0, PELIGRO=false, CALLE_LIBRE=null;   // CALLE_LIBRE: el carril de enfrente de la cuadra con un auto en doble fila (los demás no doblan hacia ahí)
+function ponerObstaculo(){ const M=CONFIG.modos.auto; if(!playing||nr()>M.obst||(plan&&plan.direct)) return; const s=Math.min(P.s+M.dist,S-R-15); if(s<P.s+12) return;   // queda al menos 15 m antes de la esquina, para que dé tiempo a pasarlo y volver
+  let V=null, far=-1; NPC.forEach(W=>{ if(W.obst) return; const d=Math.hypot(W.x-P.x,W.z-P.z); if(d>far){ far=d; V=W; } }); if(!V) return;
+  V.obst=true; V.ai=P.ai; V.aj=P.aj; V.d=P.d; V.s=s; V.turn=null; V.waiting=false; V.cru=0; V.v=0; /* en doble fila */ V.ghost=0; V.stuck=0; pose(V); npcPose(V); despejarCuadra(V); }
+// que siempre haya por dónde pasar: saca los otros autos de esta cuadra (el carril de enfrente y los que están entre vos y el obstáculo)
+function despejarCuadra(V){ const bi=P.ai+DIRS[P.d][0], bj=P.aj+DIRS[P.d][1]; CALLE_LIBRE={ai:bi,aj:bj,d:opp(P.d),V};
+  NPC.forEach(W=>{ if(W===V||W.obst||W.turn) return; const enfrente= W.ai===bi&&W.aj===bj&&W.d===opp(P.d), adelante= W.ai===P.ai&&W.aj===P.aj&&W.d===P.d&&W.s>P.s;
+    if(enfrente||adelante){ spawnNPC(W); W.v=W.cru; W.ghost=0; } }); }
+function liberarObst(V){ if(CALLE_LIBRE&&CALLE_LIBRE.V===V) CALLE_LIBRE=null; V.obst=false; V.cru=6.5+nr()*2.5; spawnNPC(V); V.v=V.cru; V.ghost=0; }
+const zonaEsquina=()=> !!P.turn || ((S-R)-P.s)<5;   // en los últimos 5 m antes de la esquina el auto vuelve solo a su carril
 pose(P);
 const H=()=>CONFIG.historia[mi];
 function curStop(){ if(!playing||mi>=CONFIG.historia.length) return null; return CONFIG.paradas[preCall?'sede':H().parada]; }
@@ -987,9 +1008,12 @@ function bestHeading(){ const st=curStop(); if(!st) return; const a=planFromEdge
 
 /* ===== controles ===== */
 const TB=[...document.querySelectorAll('.tb[data-m]')];
-function refreshTurns(){ const [bi,bj,d]=nextNode(); const vm=validMoves(bi,bj,d); const rec= !P.turn&&plan&&!plan.direct? plan.rec : null;
+function refreshTurns(){ if(MODE==='auto'){ const z=zonaEsquina(); TB.forEach(b=>{ const m=b.dataset.m, off=m==='S'||z; b.classList.toggle('off',off); b.setAttribute('aria-disabled',off); b.classList.remove('rec'); b.classList.toggle('on',!z&&((m==='L'&&P.laneT<0)||(m==='R'&&P.laneT>0))); }); return; }
+  const [bi,bj,d]=nextNode(); const vm=validMoves(bi,bj,d); const rec= !P.turn&&plan&&!plan.direct? plan.rec : null;
   TB.forEach(b=>{ const m=b.dataset.m, off=!vm.includes(m)||(plan&&plan.direct&&!P.turn); b.classList.toggle('off',off); b.setAttribute('aria-disabled',off); b.classList.toggle('rec',m===rec&&!queued); b.classList.toggle('on',m===queued); }); }
 function press(m){ if(!playing||paused) return; ensureAudio();
+  if(MODE==='auto'){ if(m==='S') return; if(zonaEsquina()){ toast('En la esquina el auto va por su carril',1300); return; } const t= m==='L'? -1 : 1; if(P.laneT!==t){ P.laneT=t; beep(t<0?620:700,.06,'square',.04); } refreshTurns();
+    const b=TB.find(x=>x.dataset.m===m); if(b){ b.classList.remove('ok'); void b.offsetWidth; b.classList.add('ok'); } return; }
   if(plan&&plan.direct&&!P.turn){ toast('Ahora no hace falta doblar: seguí derecho',1700); return; }
   const [bi,bj,d]=nextNode(); if(!validMoves(bi,bj,d).includes(m)){ toast('Por ahí no se puede en esta esquina',1600); return; }
   const igual=queued===m; queued=m; beep(igual?520:620,.06,'square',.04); refreshTurns();   // tocar de nuevo la misma flecha no la cancela
@@ -1039,6 +1063,7 @@ async function initOnline(){ if(DB){ try{ const [e,l]=await Promise.all([DB.doc(
     catch(err){ console.warn(err); FASE='prueba'; } }
   setupStart(); }
 function setupStart(){ const on=FASE==='beta'||FASE==='fiesta';
+  const elegir=CONFIG.manejo==='elegir'; $('#l-mode').hidden=!elegir; document.querySelector('.modes').hidden=!elegir; if(!elegir) MODE=CONFIG.manejo;
   $('#s-fase').textContent= FASE==='fiesta'? 'Fiesta de fin de año' : FASE==='beta'&&LIBRE? 'Fiesta de fin de año · jugá las veces que quieras: queda tu mejor tiempo' : FASE==='beta'? 'Beta: probá la competencia' : FASE==='sinlista'? 'Modo prueba · falta cargar la lista de jugadores en Firebase' : 'Modo prueba · sin ranking';
   if(on&&(CIERRE!=null||CERRADO)) $('#s-fase').textContent+= cerrado()? ' · el juego ya cerró' : ` · se puede jugar hasta las ${horaTxt(CIERRE)}`;
   $('#s-who').hidden=!on; $('#l-mode').textContent=(on?'2':'1')+' · Elegí cómo manejar';
@@ -1053,10 +1078,11 @@ $('#s-q').addEventListener('input',()=>{ const q=norm($('#s-q').value), R=$('#s-
   if(!R.children.length) R.append(el('p','priv','No aparece ese nombre. Probá con tu apodo o tu apellido.')); });
 $('#s-sel-x').onclick=()=>{ ME=null; $('#s-sel').hidden=true; $('#s-q').hidden=false; $('#s-q').value=''; $('#s-pin').hidden=true; $('#s-pin').value=''; readyStart(); try{ $('#s-q').focus(); }catch(e){} };
 $('#s-pin').addEventListener('input',()=>{ $('#s-pin').value=pinVal(); $('#s-err').textContent=''; readyStart(); });
+const MODO_FB=()=> MODE==='dificil'? 'dificil' : 'facil';   // las reglas de Firebase solo aceptan 'facil' o 'dificil'
 async function crearCarrera(pinDado){ const tok=tokNew(), C=COLS(), pin=pinDado||pinVal();
-  try{ if(FASE==='fiesta'){ await DB.collection(C.c).doc(ME.id).set({pin,t0:SVT(),tok,modo:MODE}); RUN={id:ME.id}; }
-    else { const ref=DB.collection(C.c).doc(); await ref.set({jid:ME.id,pin,t0:SVT(),tok,modo:MODE}); RUN={id:ref.id}; }
-    Object.assign(RUN,{jid:ME.id,nombre:ME.nombre,codigo:ME.codigo||'',tok,modo:MODE,char:CHAR,mi:0,results:{},crashes:0,creado:Date.now()}); PIN=pin; saveRun(); return {ok:true}; }
+  try{ if(FASE==='fiesta'){ await DB.collection(C.c).doc(ME.id).set({pin,t0:SVT(),tok,modo:MODO_FB()}); RUN={id:ME.id}; }
+    else { const ref=DB.collection(C.c).doc(); await ref.set({jid:ME.id,pin,t0:SVT(),tok,modo:MODO_FB()}); RUN={id:ref.id}; }
+    Object.assign(RUN,{jid:ME.id,nombre:ME.nombre,codigo:ME.codigo||'',tok,modo:MODO_FB(),manejo:MODE,char:CHAR,mi:0,results:{},crashes:0,creado:Date.now()}); PIN=pin; saveRun(); return {ok:true}; }
   catch(e){ console.warn(e); let msg='Los 4 números no coinciden con tu nombre. Revisalos y probá de nuevo.';
     if(e&&e.code==='unavailable') msg='No hay conexión. Revisá internet y probá de nuevo.';
     else if(FASE==='fiesta'){ try{ const s=await DB.collection(C.i).doc(ME.id).get(); if(s.exists) msg='Ya usaste tu partida oficial. Si es un error, avisale a Agustín.'; }catch(_){} }
@@ -1087,29 +1113,32 @@ function readyStart(){ const on=FASE==='beta'||FASE==='fiesta', who= !on || (ME&
   $('#go').textContent= FASE==='cargando'? 'Cargando…' : on&&cerrado()? 'El juego ya cerró' : ok? '¡Arrancar!' : on&&!ME? 'Buscá tu nombre' : on&&pinVal().length<4? 'Poné los 4 números del DNI' : 'Elegí cómo manejar'; }
 const MSG_CERRADO=()=>`El juego ${CIERRE!=null? 'cerró a las '+horaTxt(CIERRE) : 'ya cerró'}. ¡Gracias por jugar! Mirá el ranking en la pantalla.`;
 $('#go').onclick=async()=>{ ensureAudio(); if(FASE==='beta'||FASE==='fiesta'){ const g=$('#go'); g.disabled=true; g.textContent='Validando…'; await refrescarEstado(); if(cerrado()){ $('#s-err').textContent=MSG_CERRADO(); setupStart(); return; } const r=await crearCarrera(); if(!r.ok){ $('#s-err').textContent=r.msg; readyStart(); try{ $('#s-err').scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} return; } } else RUN=null; startGame(0); };
-$('#s-resume-go').onclick=()=>{ ensureAudio(); const sv=RESUME; RUN=sv; ASIG=Array.isArray(sv.asig)? sv.asig.slice() : []; ME={id:sv.jid,nombre:sv.nombre,codigo:sv.codigo}; MODE=sv.modo; CHAR=sv.char??0;
+$('#s-resume-go').onclick=()=>{ ensureAudio(); const sv=RESUME; RUN=sv; ASIG=Array.isArray(sv.asig)? sv.asig.slice() : []; ME={id:sv.jid,nombre:sv.nombre,codigo:sv.codigo}; MODE=sv.manejo||sv.modo; CHAR=sv.char??0;
   if(!sv.t0ms) return startGame(0); if(sv.mi>=CONFIG.historia.length){ results=Object.assign({},sv.results||{}); crashes=sv.crashes|0; t0=performance.now()-Math.max(0,Date.now()-sv.t0ms); $('#start').hidden=true; return finish(); } startGame(sv.mi,false,sv); };
 document.querySelectorAll('.tests button').forEach(b=>b.onclick=()=>{ if(CHAR==null) CHAR=0; if(!MODE) MODE='facil'; RUN=null; ensureAudio(); FORZAR=b.dataset.g||null; startGame(+(b.dataset.k||0),true); });
 
 function startGame(from,jump,sv){ mi=from; preCall=false; queued=null; t0=0; crashes=0; urg=null; results={}; t1=0; arriving=false; gas=brk=false;
   ASIG= sv&&Array.isArray(sv.asig)&&sv.asig.length===RSTOPS.length? sv.asig.slice() : nuevaAsig(from); FORZAR=null; if(RUN&&!sv) saveRun({asig:ASIG});
   if(sv){ results=Object.assign({},sv.results||{}); crashes=sv.crashes|0; } else if(from>0) CONFIG.historia.slice(0,from).forEach((h,i)=>{ if(h.ruleta) results[ASIG[slotOf(i)]]=100; else if(h.juego) results[h.juego.id]=100; });
-  document.body.classList.toggle('hard',MODE==='dificil'); $('#pedals').hidden=MODE!=='dificil';
+  document.body.classList.toggle('hard',MODE==='dificil'); document.body.classList.toggle('auto',MODE==='auto'); $('#pedals').hidden=MODE!=='dificil';
+  P.off=1; P.laneT=1; frenoT=0; PELIGRO=false; NPC.forEach(V=>{ if(V.obst) liberarObst(V); });
+  TB.forEach(b=>{ const m=b.dataset.m; b.hidden= MODE==='auto'&&m==='S'; b.querySelector('small').textContent= MODE==='auto'? 'Carril' : {L:'Izquierda',S:'Derecho',R:'Derecha'}[m]; b.setAttribute('aria-label', MODE==='auto'? (m==='L'?'Pasarse al carril izquierdo':'Pasarse al carril derecho') : {L:'Doblar a la izquierda',S:'Seguir derecho',R:'Doblar a la derecha'}[m]); });
   $('#start').hidden=true; $('#final').hidden=true; $('#hud').hidden=false; $('#ctl').hidden=false; playing=true; paused=true;
   const st=jump? CONFIG.paradas[CONFIG.historia[from].parada] : sv&&from>0? CONFIG.paradas[CONFIG.historia[from-1].parada] : CONFIG.paradas.sede;
   P.turn=null; P.v=0; if(jump||(sv&&from>0)){ P.ai=st.a[0]; P.aj=st.a[1]; P.d=st.d; P.s=st.t*S; } else { P.ai=3; P.aj=3; P.d=0; P.s=CONFIG.paradas.sede.t*S+.5; }
   pose(P); bestHeading(); setPin(curStop()); showMarks(true); replan(); hud(true); camSnap=true;
   if(sv){ t0=performance.now()-Math.max(0,Date.now()-sv.t0ms); const prev=CONFIG.historia[from-1]||{};
     if(prev.luego==='llamada'){ preCall=true; setPin(curStop()); replan(); const w=()=>{ if(!playing||!preCall) return; if(!$('#tuto').hidden) return setTimeout(w,500); incomingCall(); }; setTimeout(w,2500); }
-    if(prev.urgente){ const T=Math.round((plan?plan.len:220)/(MODE==='facil'?6:9)+12); urg={t0:performance.now(),T,done:false}; $('#urg').hidden=false; $('#pax').hidden=false; } showTuto(false); toast('¡Seguimos! '+H().mision,3200); return; }
+    if(prev.urgente){ const T=Math.round((plan?plan.len:220)/(MODE==='dificil'?9:6)+12); urg={t0:performance.now(),T,done:false}; $('#urg').hidden=false; $('#pax').hidden=false; } showTuto(false); toast('¡Seguimos! '+H().mision,3200); return; }
   showTuto(true, !!jump); }
 
 function showTuto(first,jump){ paused=true; const c=$('#tuto-card'); c.replaceChildren(); const hard=MODE==='dificil';
-  c.append(el('div','eyebrow', first? 'Antes de arrancar · modo '+CONFIG.modos[MODE].nombre : 'Cómo se juega'), el('h2',null,'Así manejás'));
-  const demo=el('div','tu-demo'); ['◀ Izquierda','▲ Derecho','▶ Derecha'].forEach((t,i)=>{ const b=el('button','tb'+(i===1?' rec':'')); const [a,s]=t.split(' '); b.append(el('b',null,a), el('small',null,s)); demo.append(b); });
+  c.append(el('div','eyebrow', first? 'Antes de arrancar'+(CONFIG.manejo==='elegir'? ' · modo '+CONFIG.modos[MODE].nombre : '') : 'Cómo se juega'), el('h2',null,'Así manejás'));
+  const auto=MODE==='auto'; const demo=el('div','tu-demo'+(auto?' auto':'')); (auto? ['◀ Carril','▶ Carril'] : ['◀ Izquierda','▲ Derecho','▶ Derecha']).forEach((t,i)=>{ const b=el('button','tb'+(i===1?' rec':'')); const [a,s]=t.split(' '); b.append(el('b',null,a), el('small',null,s)); demo.append(b); });
   if(hard){ const p=el('div','pedals'); p.append(el('button','pd gas','ACELERAR'), el('button','pd brk','FRENAR')); p.querySelectorAll('.pd').forEach(x=>x.style.height=x.classList.contains('gas')?'64px':'46px'); demo.append(p); }
   c.append(demo); const ul=el('ul','tu-list');
-  const items= hard? [['Mantené apretado ','ACELERAR',' para ir y ','FRENAR',' para parar.'],['Antes de cada esquina tocá ','◀ ▲ ▶',' para elegir. Si no tocás nada, ','seguís derecho','.'],['Ojo con los autos que cruzan: ','cada choque suma 5 segundos','.'],['Seguí las ','flechas amarillas',' del piso y el mapita de arriba.']]
+  const items= auto? [['El auto ','va solo',' y dobla solo en las esquinas.'],['Si hay un auto adelante en tu carril, tocá ','◀ o ▶',' para cambiarte de carril.'],['Cada choque suma ','5 segundos','.'],['En las esquinas el auto vuelve solo a ','su carril','.']]
+    : hard? [['Mantené apretado ','ACELERAR',' para ir y ','FRENAR',' para parar.'],['Antes de cada esquina tocá ','◀ ▲ ▶',' para elegir. Si no tocás nada, ','seguís derecho','.'],['Ojo con los autos que cruzan: ','cada choque suma 5 segundos','.'],['Seguí las ','flechas amarillas',' del piso y el mapita de arriba.']]
     : [['El auto ','va solo','.'],['Cuando llegás a una esquina, tocá la ','flecha que brilla',' para elegir por dónde seguir.'],['Si no tocás nada, ','el auto te espera',' en la esquina.'],['Seguí las ','flechas amarillas',' del piso y el mapita de arriba.']];
   items.forEach(parts=>{ const li=el('li'); parts.forEach((p,i)=>li.append(i%2? el('b',null,p) : p)); ul.append(li); }); c.append(ul);
   const go=el('button','btn primary', first? '¡A arrancar! (empieza el reloj)' : '¡Entendido!'); c.append(go); $('#tuto').hidden=false;
@@ -1383,7 +1412,7 @@ function next(){ const h=H(); mi++; queued=null; if(RUN) saveRun({mi,results,cra
   if(h.luego==='llamada'){ preCall=true; setTimeout(()=>{ if(playing&&preCall) incomingCall(); },4200); }
   if(bestHeading()) camSnap=true; setPin(curStop()); replan(); crashCool=Math.max(crashCool,1.2); paused=false; hud(true);
   if(h.despues) setTimeout(()=>{ if(playing) mensaje(h.despues.quien,h.despues.texto); },500);
-  if(h.urgente){ const T=Math.round(plan.len/(MODE==='facil'?6:9)+12); urg={t0:performance.now(),T,done:false}; $('#urg').hidden=false; $('#pax').hidden=false; toast(`¡Urgente! Tenés ${mmss(T)} para llegar`,3200); }
+  if(h.urgente){ const T=Math.round(plan.len/(MODE==='dificil'?9:6)+12); urg={t0:performance.now(),T,done:false}; $('#urg').hidden=false; $('#pax').hidden=false; toast(`¡Urgente! Tenés ${mmss(T)} para llegar`,3200); }
   else toast(H().mision,3000); }
 function incomingCall(){ paused=true; gas=brk=false; const c=$('#call-in'); c.replaceChildren(el('div','eyebrow','Llamada entrante'), el('div','gicon ring','📞'), el('h2',null,'Te llaman de Énfasis'), talk(CONFIG.llamada.quien,CONFIG.llamada.texto,'call'));
   const b=el('button','btn primary','¡Voy para allá!'); c.append(b); $('#call').hidden=false; let rings=0; const ri=setInterval(()=>{ if($('#call').hidden||rings++>6){ clearInterval(ri); return; } beep(440,.3,'sine',.05); setTimeout(()=>beep(554,.3,'sine',.05),350); },1200); beep(440,.3,'sine',.05);
@@ -1395,12 +1424,12 @@ function score(){ const raw=[...JUGADOS(),'paliativo'].reduce((a,k)=>a+(results[
   const choque=crashes*(CONFIG.modos.dificil.choque); const penal=(MAXP-got)*CONFIG.penalPorPunto; return {real,got,raw,rawMax:rawMax(),choque,penal,final:real+choque+penal}; }
 function finish(){ callar(); t1=performance.now(); playing=false; paused=true; showMarks(false); chev.count=0; $('#hud').hidden=true; $('#ctl').hidden=true; $('#urg').hidden=true; $('#pax').hidden=true;
   const r=score(), ch=CONFIG.personajes[CHAR], c=$('#final-in'); c.replaceChildren();
-  c.append(el('div','eyebrow','Fin del recorrido · modo '+CONFIG.modos[MODE].nombre)); const h1=el('h1'); if(RUN) h1.append('¡Gran día, ', el('em',null, RUN.nombre.split(' ')[0]), '!'); else h1.append('¡Gran ', el('em',null,'día'), '!'); c.append(h1);
+  c.append(el('div','eyebrow','Fin del recorrido'+(CONFIG.manejo==='elegir'? ' · modo '+CONFIG.modos[MODE].nombre : ''))); const h1=el('h1'); if(RUN) h1.append('¡Gran día, ', el('em',null, RUN.nombre.split(' ')[0]), '!'); else h1.append('¡Gran ', el('em',null,'día'), '!'); c.append(h1);
   const me=el('div','me'); const cv=document.createElement('canvas'); cv.width=108; cv.height=108; drawChar(cv,ch); const t=el('div'); t.append(el('b',null, RUN&&RUN.nombre? RUN.nombre : 'Modo prueba'), el('small',null,'Recorriste toda la ciudad con el auto de Dar Salud.')); me.append(cv,t); c.append(me);
   const big=el('div','tfinal'); const bigV=el('div','v',mmssd(r.final)), bigK=el('div','k','Tu tiempo final'); big.append(bigK,bigV); c.append(big); const rs=el('p','rank-st'); c.append(rs);
-  const ul=el('ul','brk'); [['Tiempo manejando y en las paradas',mmssd(r.real)],['Choques'+(MODE==='dificil'?` (${crashes})`:''),'+'+r.choque+' s'],[`Puntos en los juegos: ${r.raw} de ${r.rawMax}`,'+'+Math.round(r.penal)+' s']].forEach(([k,v])=>{ const li=el('li'); li.append(el('span',null,k),el('span',null,v)); ul.append(li); }); c.append(ul);
+  const ul=el('ul','brk'); [['Tiempo manejando y en las paradas',mmssd(r.real)],['Choques'+(MODE!=='facil'?` (${crashes})`:''),'+'+r.choque+' s'],[`Puntos en los juegos: ${r.raw} de ${r.rawMax}`,'+'+Math.round(r.penal)+' s']].forEach(([k,v])=>{ const li=el('li'); li.append(el('span',null,k),el('span',null,v)); ul.append(li); }); c.append(ul);
   const multi= RUN&&FASE!=='fiesta';
-  c.append(el('p',null, !RUN? 'Modo prueba: este tiempo no va al ranking.' : multi? `Gana el menor tiempo final. Podés reintentar las veces que quieras: en el podio ${MODE==='facil'?'Fácil':'Difícil'} queda tu mejor tiempo.` : `Gana el menor tiempo final. Tu tiempo va al podio ${MODE==='facil'?'Fácil':'Difícil'}.`));
+  c.append(el('p',null, !RUN? 'Modo prueba: este tiempo no va al ranking.' : multi? `Gana el menor tiempo final. Podés reintentar las veces que quieras: en el ranking queda tu mejor tiempo.` : `Gana el menor tiempo final. Tu tiempo va al ranking.`));
   const mejorEl=el('p','mejor'); if(multi) c.append(mejorEl);
   const tardio= multi&&CIERRE!=null&&RUN.t0ms&&!RUN.sinInicio&&RUN.t0ms>CIERRE;
   if(RUN){ const send=async()=>{ rs.className='rank-st'; rs.textContent='Enviando al ranking…'; const x=await enviarRanking();
@@ -1438,6 +1467,8 @@ function hud(force){ if(!playing) return; const h=H(); const now=performance.now
   if(urg&&!urg.done){ const left=urg.T-(now-urg.t0)/1000; const u=$('#urg'); u.classList.toggle('late',left<0); $('#urg-k').textContent= left>=0? 'Urgente · llegá en' : 'Llegás tarde'; $('#urg-v').textContent= left>=0? mmss(left) : '+'+mmss(-left); }
   if(MODE==='dificil') $('#kmh').textContent=Math.round(P.v*3.6);
   const msg=$('#ctl-msg'); let m='';
+  if(MODE==='auto'){ msg.classList.toggle('alerta',PELIGRO&&!zonaEsquina()); m= plan&&plan.direct&&!P.turn&&plan.len<60? '¡Ya llegás!' : zonaEsquina()? 'Esquina: el auto dobla solo' : PELIGRO? '⚠️ ¡Auto adelante! Cambiá de carril' : 'Esquivá los autos con ◀ ▶';
+    if(msg.textContent!==m) msg.textContent=m; return; }
   if(plan&&plan.direct&&!P.turn) m= plan.len<60? '¡Ya llegás! Seguí derecho' : 'Seguí derecho hasta el círculo';
   else if(queued) m={L:'Vas a doblar a la izquierda',S:'Vas a seguir derecho',R:'Vas a doblar a la derecha'}[queued];
   else if(P.waiting||P.atLine) m= MODE==='facil'? '👆 Tocá la flecha que brilla' : '👆 Elegí para dónde doblar';
@@ -1452,7 +1483,15 @@ function updatePlayer(dt){ const M=CONFIG.modos[MODE], st=curStop(); let ah= st&
   const [bi,bj,dN]=nextNode(); const distLine= P.turn? 99 : (S-R)-P.s; const vm=validMoves(bi,bj,dN); const willGo= queued&&vm.includes(queued) || (MODE==='dificil'&&vm.includes('S'));
   const goTurn= queued==='L'||queued==='R' || (P.turn&&P.turn.m!=='S');
   let ahead=99; if(!P.turn) for(const V of NPC){ if(V.v<.5) continue; const dx=V.x-P.x, dz=V.z-P.z, f=dx*P.hx+dz*P.hz, lat=Math.abs(-dx*P.hz+dz*P.hx); if(f>0&&f<ahead&&lat<1.9&&(V.hx*P.hx+V.hz*P.hz)>.3) ahead=f; }
-  if(MODE==='facil'){ let vt=M.crucero; if(P.turn&&P.turn.m!=='S') vt=M.giro;
+  if(MODE==='auto'){ let vt=M.crucero; if(P.turn&&P.turn.m!=='S') vt=M.giro;
+    const vaDoblar= !P.turn&&plan&&!plan.direct&&plan.rec&&plan.rec!=='S'; if(vaDoblar) vt=Math.min(vt,Math.sqrt(M.giro*M.giro+2*4*Math.max(0,distLine)));
+    if(ah>=0) vt=Math.min(vt,Math.max(1.4,Math.sqrt(2*3.5*ah)));
+    if(frenoT>0){ frenoT-=dt; vt=0; }
+    P.v+=clamp(vt-P.v,-14*dt,4*dt);
+    if(zonaEsquina()||(plan&&plan.direct&&plan.len<22)) P.laneT=1; const sp=2/M.cambio; P.off+=clamp(P.laneT-P.off,-sp*dt,sp*dt);
+    let pel=false; for(const V of NPC){ const dx=V.x-P.x, dz=V.z-P.z, f=dx*P.hx+dz*P.hz, lat=Math.abs(-dx*P.hz+dz*P.hx); if(f>2&&f<30&&lat<1.8&&V.ghost<=0){ pel=true; break; } }
+    if(pel&&!PELIGRO){ beep(990,.08,'square',.05); setTimeout(()=>beep(990,.08,'square',.05),140); } PELIGRO=pel; }
+  else if(MODE==='facil'){ let vt=M.crucero; if(P.turn&&P.turn.m!=='S') vt=M.giro;
     if(!P.turn){ if(!willGo) vt=Math.min(vt,Math.max(.8,Math.sqrt(2*4*Math.max(0,distLine)))); else if(goTurn) vt=Math.min(vt,Math.sqrt(M.giro*M.giro+2*4*Math.max(0,distLine))); }
     if(ah>=0) vt=Math.min(vt,Math.max(1.4,Math.sqrt(2*3.5*ah)));
     if(ahead<11) vt=Math.min(vt,Math.max(0,(ahead-5.5)*1.3));
@@ -1467,16 +1506,19 @@ function updatePlayer(dt){ const M=CONFIG.modos[MODE], st=curStop(); let ah= st&
   advance(P,P.v*dt);
   P.atLine= !P.turn && !willGo && ((S-R)-P.s)<1.5;
   if(st&&!preCall){ ah=stopAhead(P,st); if(ah>=0&&ah<.45){ P.s+=ah; pose(P); arrive(); } }
+  if(MODE==='auto'&&crashCool<=0&&!P.turn&&P.s>R+2&&(S-R)-P.s>4){ for(const V of NPC){ if(V.ghost>0) continue; const dx=V.x-P.x, dz=V.z-P.z, f=dx*P.hx+dz*P.hz, lat=Math.abs(-dx*P.hz+dz*P.hx);
+      if(Math.abs(f)<3.6&&lat<1.7){ crashes++; crashCool=2.5; V.ghost=2.5; frenoT=.7; P.v=0; shake=.45; toast('¡Choque! +'+CONFIG.modos.dificil.choque+' segundos',2000,true); sndChoque(); reaccionChoque(V); if(V.obst) setTimeout(()=>{ if(V.obst) liberarObst(V); },650); break; } } }
   if(MODE==='dificil'&&crashCool<=0){ for(const V of NPC){ if(V.ghost>0) continue; if(Math.hypot(V.x-P.x,V.z-P.z)<3.0){ crashes++; crashCool=2.5; V.ghost=2.5; P.v=0; shake=.45; toast('¡Choque! +'+M.choque+' segundos',2000,true); sndChoque(); reaccionChoque(V); break; } } }
   if(crashCool>0) crashCool-=dt;
   replanT-=dt; if(replanT<=0&&!P.turn){ replanT=.25; replan(); } else if(P.turn) refreshTurns(); }
-function updateNPC(dt){ const pStill= !playing||paused||P.v<1||MODE==='facil';
+function updateNPC(dt){ const pStill= !playing||paused||P.v<1||MODE!=='dificil';
   NPC.forEach((V,k)=>{ if(V.ghost>0) V.ghost-=dt; let vt=V.cru;
     if(playing){ const dx=P.x-V.x, dz=P.z-V.z, f=dx*V.hx+dz*V.hz, lat=Math.abs(-dx*V.hz+dz*V.hx), dd=Math.hypot(dx,dz); if(pStill&&f>0&&f<15&&lat<3.6) vt=0; if(dd<6&&f>0&&pStill) vt=0; }
     if(playing){ const dx=P.x-V.x, dz=P.z-V.z, f=dx*V.hx+dz*V.hz, lat=Math.abs(-dx*V.hz+dz*V.hx); if(f>0&&f<9&&lat<1.6&&(P.hx*V.hx+P.hz*V.hz)>.3) vt=Math.min(vt,P.v*.85); }
     for(const W of NPC){ if(W===V) continue; const dx=W.x-V.x, dz=W.z-V.z, f=dx*V.hx+dz*V.hz, lat=Math.abs(-dx*V.hz+dz*V.hx); if(f>0&&f<7.5&&lat<1.6&&(W.hx*V.hx+W.hz*V.hz)>.3){ vt=Math.min(vt,W.v*.9); } }
     V.v+=clamp(vt-V.v,-12*dt,3*dt); advance(V,V.v*dt);
     V.stuck= V.v<.3? (V.stuck||0)+dt : 0; const far=Math.hypot(V.x-P.x,V.z-P.z);
+    if(V.obst&&((V.x-P.x)*P.hx+(V.z-P.z)*P.hz<-18||far>90)) liberarObst(V);
     if((far>200&&nr()<.02)||(V.stuck>9&&far>35)){ spawnNPC(V); V.stuck=0; V.v=V.cru; }
     npcPose(V); });
   npcCommit(); }
@@ -1498,7 +1540,7 @@ function loop(t){ let dt=Math.min(.05,(t-last)/1000)*TS; last=t;
       if(fps<40&&SHADOWS) setShadows(false); else if(fps<30&&DPR>1){ DPR=1; renderer.setPixelRatio(1); resize(); fpsDone=true; } else fpsDone=true; } }
   sonidosAuto(t); gritosUpdate(t); renderer.render(scene,camera); requestAnimationFrame(loop); }
 let blinkT=0, blinkOn=false, lastTurn=null;
-function sonidosAuto(t){ const on=playing&&!paused; const mx=MODE==='dificil'? CONFIG.modos.dificil.max : CONFIG.modos.facil.crucero; motor(on, clamp(P.v/mx,0,1));
+function sonidosAuto(t){ const on=playing&&!paused; const mx=CONFIG.modos[MODE].max||CONFIG.modos[MODE].crucero; motor(on, clamp(P.v/mx,0,1));
   const guino= on && ((P.turn&&P.turn.m!=='S') || queued==='L' || queued==='R');
   if(guino){ if(t>=blinkT){ blinkT=t+380; blinkOn=!blinkOn; beep(blinkOn?1900:1450,.02,'square',.022); } } else blinkT=0;
   if(on&&P.turn&&P.turn!==lastTurn&&P.turn.m!=='S'&&P.v>6.5) sndChirrido(clamp((P.v-6.5)/8,0,1)); lastTurn=P.turn; }

@@ -19,7 +19,8 @@ body{margin:0;background:radial-gradient(1200px 600px at 80% -10%, #0a3aae 0%, v
 @keyframes p{50%{opacity:.25}}
 header h1{margin:0 0 20px;font-size:clamp(30px,4vw,60px);font-weight:900;line-height:1;letter-spacing:-.02em}
 header h1 em{color:var(--mint);font-style:italic}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.cols{display:grid;grid-template-columns:1fr;gap:24px}.col.dificil{display:none}
+.col.facil table{width:100%}.col.facil tbody{display:block;columns:2;column-gap:28px}.col.facil tr{display:flex;break-inside:avoid}.col.facil td.n{width:48px}.col.facil td.t{margin-left:auto}
 @media (max-width:760px){ .cols{grid-template-columns:1fr} }
 .col h2{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 12px;font-size:clamp(22px,2.2vw,34px);font-weight:900}
 .col h2 small{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.1em}
@@ -63,7 +64,7 @@ tr.new td{animation:flash 3s}
     <header><h1>Ranking <em>Dar Salud en la Calle</em></h1></header>
     <p class="msg err" id="err" hidden></p>
     <div class="cols">
-      <section class="col facil"><h2><span>🚐 Modo Fácil</span><small id="n-facil">0 jugadores</small></h2><div class="podio" id="pod-facil"></div><table><tbody id="lis-facil"></tbody></table><p class="msg" id="msg-facil">Esperando las primeras partidas…</p></section>
+      <section class="col facil"><h2><span>🏆 Mejores tiempos</span><small id="n-facil">0 jugadores</small></h2><div class="podio" id="pod-facil"></div><table><tbody id="lis-facil"></tbody></table><p class="msg" id="msg-facil">Esperando las primeras partidas…</p></section>
       <section class="col dificil"><h2><span>🏁 Modo Difícil</span><small id="n-dificil">0 jugadores</small></h2><div class="podio" id="pod-dificil"></div><table><tbody id="lis-dificil"></tbody></table><p class="msg" id="msg-dificil">Esperando las primeras partidas…</p></section>
     </div>
   </main>
@@ -96,7 +97,7 @@ function renderCol(modo,rows){
   [1,0,2].forEach(i=>{ const r=rows[i]; const d=document.createElement('div'); d.className='pod p'+(i+1)+(r?'':' empty');
     d.innerHTML=`<div class="pos">${i+1}° PUESTO</div><div class="nm">${r?esc(r.nombre):'—'}</div><div class="tm">${r?fmt(r.final):'--:--'}</div>`; P.append(d); });
   const L=$('#lis-'+modo); L.innerHTML='';
-  rows.slice(3,15).forEach((r,j)=>{ const tr=document.createElement('tr'); if(prev.size&&!prev.has(r.id)) tr.className='new';
+  rows.slice(3,23).forEach((r,j)=>{ const tr=document.createElement('tr'); if(prev.size&&!prev.has(r.id)) tr.className='new';
     tr.innerHTML=`<td class="n">${j+4}°</td><td>${esc(r.nombre)}</td><td class="t">${fmt(r.final)}</td>`; L.append(tr); });
 }
 // Etapa: 'beta' = partidas libres (prueba, o fiesta con reintentos si libre=true); 'fiesta' = una partida por persona.
@@ -107,15 +108,16 @@ function render(all,beta){
   let todas=all.map(calc).filter(Boolean);
   if(EST.cierre!=null) todas=todas.filter(r=>r.t0.toMillis()<=EST.cierre);
   let rows=todas;
-  if(beta){ const best={}; rows.forEach(r=>{ const k=(r.jid||r.nombre)+'|'+r.modo; if(!best[k]||r.final<best[k].final) best[k]=r; }); rows=Object.values(best); }   // partidas libres: el mejor tiempo de cada uno por modo
+  // Un solo ranking: el mejor tiempo de cada persona (sin importar el modo)
+  if(beta){ const best={}; rows.forEach(r=>{ const k=r.jid||r.nombre; if(!best[k]||r.final<best[k].final) best[k]=r; }); rows=Object.values(best); }
   rows.sort((a,b)=>a.final-b.final || (a.t1.toMillis()-b.t1.toMillis()));
-  const F=rows.filter(r=>r.modo==='facil'), D=rows.filter(r=>r.modo==='dificil');
-  renderCol('facil',F); renderCol('dificil',D);
+  const F=rows, D=[];
+  renderCol('facil',F);
   $('#count').textContent=new Set(rows.map(r=>r.jid||r.nombre)).size;
   const newest=[...todas].sort((a,b)=>b.t1.toMillis()-a.t1.toMillis())[0];
-  if(newest){ const lista=newest.modo==='facil'?F:D, k=(newest.jid||newest.nombre)+'|'+newest.modo, suya=lista.find(r=>(r.jid||r.nombre)+'|'+r.modo===k);
+  if(newest){ const lista=F, k=newest.jid||newest.nombre, suya=lista.find(r=>(r.jid||r.nombre)===k);
     const extra= suya&&suya!==newest? ` · su mejor: ${fmt(suya.final)}` : '';
-    $('#last').innerHTML=`<b>${esc(newest.nombre)}</b><br>${fmt(newest.final)} · ${newest.modo==='facil'?'Fácil':'Difícil'} · puesto ${lista.indexOf(suya)+1}°${extra}`; } else $('#last').textContent='—';
+    $('#last').innerHTML=`<b>${esc(newest.nombre)}</b><br>${fmt(newest.final)} · puesto ${lista.indexOf(suya)+1}°${extra}`; } else $('#last').textContent='—';
   prev=new Set(rows.map(r=>r.id));
 }
 function pintarEtapa(){ const multi=EST.fase==='beta';
