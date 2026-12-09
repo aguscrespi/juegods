@@ -936,7 +936,7 @@ const shadow=new THREE.Mesh(new THREE.PlaneGeometry(2.3,4.7),new THREE.MeshBasic
 /* ===== tránsito (instanciado) ===== */
 const FLEET=[fleet('sedan',9),fleet('hatch',7)]; const NPC_N=16, NCOL=[0xc62f3a,0xe8e9ea,0x3b3f46,0x2b5fcf,0xd9b23a,0x7a7f87,0x1f8f6a,0x7b1f36,0xe07b28,0x4a3e7a,0xf2f2f2,0x22262c];
 const NPC=[]; const dummy=new THREE.Object3D(); const nr=rng(77);
-function npcDecide(V){ const bi=V.ai+DIRS[V.d][0], bj=V.aj+DIRS[V.d][1]; let vm=validMoves(bi,bj,V.d); const CL=CALLE_LIBRE; if(CL&&bi===CL.ai&&bj===CL.aj){ const f=vm.filter(m=>turnDir(V.d,m)!==CL.d); if(f.length) vm=f; } const r=nr(), m= r<.5&&vm.includes('S')? 'S' : vm[Math.floor(nr()*vm.length)]; V.off2= m==='S'? (V.off==null?1:V.off) : (nr()<.5? 1 : -1); return m; }
+function npcDecide(V){ const bi=V.ai+DIRS[V.d][0], bj=V.aj+DIRS[V.d][1]; let vm=validMoves(bi,bj,V.d); const CL=CALLE_LIBRE; if(CL&&bi===CL.ai&&bj===CL.aj){ const f=vm.filter(m=>turnDir(V.d,m)!==CL.d); if(f.length) vm=f; } const r=nr(), m= r<.5&&vm.includes('S')? 'S' : vm[Math.floor(nr()*vm.length)]; V.off2= m==='S'? (V.off==null?1:V.off) : carrilPara(m); return m; }
 function spawnNPC(V){ let ai,aj,d; do{ ai=Math.floor(nr()*7); aj=Math.floor(nr()*7); d=Math.floor(nr()*4); }while(!inGrid(ai+DIRS[d][0],aj+DIRS[d][1]) || !manoOK(ai,aj,d) || (Math.hypot(ai*S-P.x,aj*S-P.z)<60));
   V.ai=ai; V.aj=aj; V.d=d; V.s=R+nr()*(S-2*R-2); V.off=V.off2= nr()<.5? 1 : -1; V.lento=false; V.turn=null; V.waiting=false; pose(V); }
 { let k=0; FLEET.forEach(F=>{ for(let i=0;i<F.n;i++,k++){ const V=mkVeh(0,0,0,R); V.cru=6.5+nr()*2.5; V.v=V.cru; V.ghost=0; V.off=V.off2=1; V.F=F; V.idx=i; V.decide=()=>npcDecide(V); NPC.push(V); F.paint.setColorAt(i,LIN(NCOL[k%NCOL.length])); } F.paint.instanceColor.needsUpdate=true; }); }
@@ -1000,7 +1000,7 @@ let t0=0, t1=0, crashes=0, crashCool=0, urg=null, results={}, gas=false, brk=fal
 const P=mkVeh(3,3,0,CONFIG.paradas.sede.t*S+2);
 P.decide=()=>{ const bi=P.ai+DIRS[P.d][0], bj=P.aj+DIRS[P.d][1], vm=validMoves(bi,bj,P.d);
   if(queued&&vm.includes(queued)){ const m=queued; queued=null; beep(760,.07,'triangle'); return m; }
-  if(MODE==='auto'){ const r= plan&&!plan.direct? plan.rec : null; return r&&vm.includes(r)? r : vm.includes('S')? 'S' : vm[0]; }
+  if(MODE==='auto'){ const r= plan&&!plan.direct? plan.rec : null, m= r&&vm.includes(r)? r : vm.includes('S')? 'S' : vm[0]; const c=carrilPara(m); P.off2= c==null? P.laneT : c; return m; }
   if(MODE==='dificil'&&vm.includes('S')) return 'S'; return null; };
 P.onEdge=()=>{ replan(); if(MODE==='auto') ponerObstaculo(); };
 P.off=1; P.laneT=1; Object.defineProperty(P,'ext',{get:()=> MODE==='auto'? GIRO_EXT : 0});
@@ -1010,8 +1010,10 @@ const progreso=()=> clamp(mi/Math.max(1,CONFIG.historia.length-1),0,1), entre=(a
 function lejano(){ let V=null, far=-1; NPC.forEach(W=>{ if(W.obst||W.lento) return; const d=Math.hypot(W.x-P.x,W.z-P.z); if(d>far){ far=d; V=W; } }); return V; }
 function ponerObstaculo(){ const M=CONFIG.modos.auto; if(!playing||(plan&&plan.direct)) return;
   if(nr()<entre(M.obst,M.obstMax)){ const s=Math.min(P.s+M.dist,S-R-15+(P.ext?2:0)); if(s<P.s+12) return;   // queda lejos de la esquina: el auto lo pasa antes de volver solo a su carril (5 m antes de empezar a doblar)
-    const V=lejano(); if(!V) return;
-    V.obst=true; V.ai=P.ai; V.aj=P.aj; V.d=P.d; V.s=s; V.off=V.off2=P.laneT; V.turn=null; V.waiting=false; V.cru=0; V.v=0; /* en doble fila, en tu carril */ V.ghost=0; V.stuck=0; pose(V); npcPose(V); despejarCuadra(V); return; }
+    const V=lejano(); if(!V) return; const c= nr()<.7? P.laneT : -P.laneT;   // casi siempre en tu carril; a veces en el otro
+    V.obst=true; V.ai=P.ai; V.aj=P.aj; V.d=P.d; V.s=s; V.off=V.off2=c; V.turn=null; V.waiting=false; V.cru=0; V.v=0; /* en doble fila */ V.ghost=0; V.stuck=0; pose(V); npcPose(V); despejarCuadra(V);
+    const pr=progreso(); if(pr>.3&&nr()<pr){ const W=lejano(); if(W){ const cru=4+nr()*1.5; W.lento=true; W.ai=P.ai; W.aj=P.aj; W.d=P.d; W.s=Math.min(s+9,S-R-4); W.off=W.off2=-c; W.turn=null; W.waiting=false; W.cru=cru; W.v=cru; W.ghost=0; W.stuck=0; pose(W); npcPose(W); } }   // y uno lento en el otro carril: zigzag
+    return; }
   if(nr()<entre(M.trafico,M.traficoMax)){ despejarCuadra(null);   // autos lentos adelante: en las últimas misiones, uno en cada carril para hacer zigzag
     const pr=progreso(), n= pr>.35&&nr()<pr? 2 : 1, c0= nr()<.5? 1 : -1, cru=4+nr()*1.5;
     for(let k=0;k<n;k++){ const s=P.s+13+k*12; if(s>S-R-4) break; const V=lejano(); if(!V) return;
@@ -1026,7 +1028,10 @@ function vecinos(){ const L=[]; for(const V of NPC){ if(V.ghost>0) continue; con
   const C={ ocupante:(c,a,b)=>{ const o=L.find(o=>en(o,c)&&o.f>=a&&o.f<=b); return o||null; } }; C.ocupado=(c,a,b)=>!!C.ocupante(c,a,b);
   let best=null; for(const o of L) if(o.f>1&&en(o,P.laneT)&&(!best||o.f<best.f)) best=o; C.adel=best&&best.V; C.fa=best?best.f:99; return C; }
 let TRABADO=false;
-const zonaEsquina=()=> !!P.turn || ((S-R-P.ext)-P.s)<5;   // en los últimos 5 m antes de la esquina el auto vuelve solo a su carril
+const carrilPara=m=> m==='R'? 1 : m==='L'? -1 : null;   // 1 = carril derecho, -1 = izquierdo; null = cualquiera (sigue derecho)
+const proxGiro=()=> plan&&!plan.direct? plan.rec : null;
+function carrilParada(){ const st=curStop(); if(!st) return 1; return P.d===st.d? st.side : -st.side; }   // para frenar del lado del edificio
+const zonaEsquina=()=> !!P.turn || (carrilPara(proxGiro())!=null && ((S-R-P.ext)-P.s)<5);   // solo si va a doblar: en los últimos metros se queda en su carril   // en los últimos 5 m antes de la esquina el auto vuelve solo a su carril
 pose(P);
 const H=()=>CONFIG.historia[mi];
 function curStop(){ if(!playing||mi>=CONFIG.historia.length) return null; return CONFIG.paradas[preCall?'sede':H().parada]; }
@@ -1041,7 +1046,7 @@ function refreshTurns(){ if(MODE==='auto'){ const z=zonaEsquina(); TB.forEach(b=
   const [bi,bj,d]=nextNode(); const vm=validMoves(bi,bj,d); const rec= !P.turn&&plan&&!plan.direct? plan.rec : null;
   TB.forEach(b=>{ const m=b.dataset.m, off=!vm.includes(m)||(plan&&plan.direct&&!P.turn); b.classList.toggle('off',off); b.setAttribute('aria-disabled',off); b.classList.toggle('rec',m===rec&&!queued); b.classList.toggle('on',m===queued); }); }
 function press(m){ if(!playing||paused) return; ensureAudio();
-  if(MODE==='auto'){ if(m==='S') return; if(zonaEsquina()){ toast('En la esquina el auto va por su carril',1300); return; } const t= m==='L'? -1 : 1; if(P.laneT!==t){ if(vecinos().ocupado(t,-6,5)){ toast('Carril ocupado: esperá que pase',1100); beep(240,.09,'square',.04); return; } P.laneT=t; beep(t<0?620:700,.06,'square',.04); } refreshTurns();
+  if(MODE==='auto'){ if(m==='S') return; if(zonaEsquina()){ toast('Para doblar, el auto se acomoda solo en su carril',1300); return; } const t= m==='L'? -1 : 1; if(P.laneT!==t){ if(vecinos().ocupado(t,-6,5)){ toast('Carril ocupado: esperá que pase',1100); beep(240,.09,'square',.04); return; } P.laneT=t; beep(t<0?620:700,.06,'square',.04); } refreshTurns();
     const b=TB.find(x=>x.dataset.m===m); if(b){ b.classList.remove('ok'); void b.offsetWidth; b.classList.add('ok'); } return; }
   if(plan&&plan.direct&&!P.turn){ toast('Ahora no hace falta doblar: seguí derecho',1700); return; }
   const [bi,bj,d]=nextNode(); if(!validMoves(bi,bj,d).includes(m)){ toast('Por ahí no se puede en esta esquina',1600); return; }
@@ -1496,7 +1501,7 @@ function hud(force){ if(!playing) return; const h=H(); const now=performance.now
   if(urg&&!urg.done){ const left=urg.T-(now-urg.t0)/1000; const u=$('#urg'); u.classList.toggle('late',left<0); $('#urg-k').textContent= left>=0? 'Urgente · llegá en' : 'Llegás tarde'; $('#urg-v').textContent= left>=0? mmss(left) : '+'+mmss(-left); }
   if(MODE==='dificil') $('#kmh').textContent=Math.round(P.v*3.6);
   const msg=$('#ctl-msg'); let m='';
-  if(MODE==='auto'){ msg.classList.toggle('alerta',PELIGRO&&!zonaEsquina()); m= plan&&plan.direct&&!P.turn&&plan.len<60? '¡Ya llegás!' : zonaEsquina()? 'Esquina: el auto dobla solo' : PELIGRO? '⚠️ ¡Auto adelante! Cambiá de carril' : TRABADO? 'Carriles ocupados: esperá un hueco' : 'Esquivá los autos con ◀ ▶';
+  if(MODE==='auto'){ msg.classList.toggle('alerta',PELIGRO&&!zonaEsquina()); m= plan&&plan.direct&&!P.turn&&plan.len<60? '¡Ya llegás!' : zonaEsquina()&&!(P.turn&&P.turn.m==='S')? 'Esquina: el auto dobla solo' : PELIGRO? '⚠️ ¡Auto adelante! Cambiá de carril' : TRABADO? 'Carriles ocupados: esperá un hueco' : 'Esquivá los autos con ◀ ▶';
     if(msg.textContent!==m) msg.textContent=m; return; }
   if(plan&&plan.direct&&!P.turn) m= plan.len<60? '¡Ya llegás! Seguí derecho' : 'Seguí derecho hasta el círculo';
   else if(queued) m={L:'Vas a doblar a la izquierda',S:'Vas a seguir derecho',R:'Vas a doblar a la derecha'}[queued];
@@ -1515,11 +1520,12 @@ function updatePlayer(dt){ const M=CONFIG.modos[MODE], st=curStop(); let ah= st&
   if(MODE==='auto'){ const cru=entre(M.crucero,M.max), gir=entre(M.giro,M.giroMax), C=vecinos(); let vt=cru; if(P.turn&&P.turn.m!=='S') vt=gir;
     const vaDoblar= !P.turn&&plan&&!plan.direct&&plan.rec&&plan.rec!=='S'; if(vaDoblar) vt=Math.min(vt,Math.sqrt(gir*gir+2*4*Math.max(0,distLine)));
     if(ah>=0) vt=Math.min(vt,Math.max(1.4,Math.sqrt(2*3.5*ah)));
-    const volver= zonaEsquina()||(plan&&plan.direct&&plan.len<22);   // en la esquina y antes de llegar, vuelve al carril derecho
-    if(volver&&P.laneT!==1){ const o=C.ocupante(1,-6,6); if(!o) P.laneT=1; else if(o.f>.5&&!P.turn) vt=Math.min(vt,o.V.v*.85); }   // si hay un auto adelante en ese carril, lo deja pasar y se mete atrás; si está atrás, sigue y se mete adelante
-    // si no hay por dónde esquivar (el otro carril ocupado, o en la esquina), sigue al de adelante sin chocarlo
-    const trabado= !!C.adel&&C.fa<24&&(volver||C.ocupado(-P.laneT,-6,C.fa+5));
-    if(trabado) vt=Math.min(vt,C.adel.v+Math.sqrt(2*6*Math.max(0,C.fa-6.5))); TRABADO=trabado&&!volver;
+    // antes de doblar se acomoda: a la derecha por el carril derecho, a la izquierda por el izquierdo; antes de una parada, del lado del edificio
+    const T= plan&&plan.direct&&plan.len<22? carrilParada() : zonaEsquina()&&!P.turn? carrilPara(proxGiro()) : null, sinCambio= zonaEsquina()||T!=null;
+    if(T!=null&&P.laneT!==T){ const o=C.ocupante(T,-6,6); if(!o) P.laneT=T; else if(o.f>.5) vt=Math.min(vt,o.V.v*.85); }   // si hay un auto adelante en ese carril, lo deja pasar y se mete atrás; si está atrás, sigue y se mete adelante
+    // si no hay por dónde esquivar (el otro carril ocupado, o acomodándose para doblar), sigue al de adelante sin chocarlo
+    const trabado= !!C.adel&&C.fa<24&&(sinCambio||C.ocupado(-P.laneT,-6,C.fa+5));
+    if(trabado) vt=Math.min(vt,C.adel.v+Math.sqrt(2*6*Math.max(0,C.fa-6.5))); TRABADO=trabado&&!sinCambio;
     if(frenoT>0){ frenoT-=dt; vt=0; }
     if(vt<.5&&frenoT<=0&&ah<0){ P.quieto=(P.quieto||0)+dt; if(P.quieto>3){ P.quieto=0; NPC.forEach(V=>{ if(Math.hypot(V.x-P.x,V.z-P.z)<16) V.ghost=Math.max(V.ghost,2.5); }); } } else P.quieto=0;   // nunca se queda trabado para siempre
     P.v+=clamp(vt-P.v,-14*dt,4*dt);
