@@ -198,6 +198,7 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 .mapa .mar{font:italic 600 26px Figtree,system-ui,sans-serif;fill:#5b8fb0}
 .mapa .sede rect{fill:#0032A1;stroke:#fff;stroke-width:4}.mapa .sede text{font:900 26px Figtree,system-ui,sans-serif;fill:#0032A1;paint-order:stroke;stroke:#fff;stroke-width:6px}
 .mapa .lug circle{fill:#FEC329;stroke:#0032A1;stroke-width:5;transform-box:fill-box;transform-origin:center}
+.mapa .medir{font:800 30px Figtree,system-ui,sans-serif;visibility:hidden}
 .mapa .lug text{display:none;font:800 30px Figtree,system-ui,sans-serif;fill:#0b1f4d;paint-order:stroke;stroke:#fff;stroke-width:7px}
 .mapa .lug.ok circle{fill:#22c55e}.mapa .lug.no circle{fill:#ef4444}
 .mapa .lug.ok text,.mapa .lug.no text,.mapa .lug.show text{display:block}
@@ -392,11 +393,14 @@ const CONFIG={
   },
   contenido:{
     // Juego del depósito: el mapa de la provincia de Buenos Aires.
-    // lugares: [nombre, latitud, longitud]. Aparecen todos como puntos; se preguntan "envios" al azar.
+    // lugares: [nombre, latitud, longitud]. En cada partida aparecen "puntos" lugares al azar (rotan) y se preguntan "envios" de esos.
+    // Si dos ciudades quedan muy pegadas en el mapa (ej.: Azul y Olavarría), no salen juntas en la misma partida.
     mapa:{
       sede:['Dar Salud',-38.0023,-57.5575],
       lugares:[['Tandil',-37.3217,-59.1332],['Balcarce',-37.8462,-58.2552],['Necochea',-38.5545,-58.7396],['Villa Gesell',-37.2639,-56.9731],
-               ['Dolores',-36.3132,-57.6792],['Olavarría',-36.8927,-60.3225],['Bahía Blanca',-38.7196,-62.2724],['La Plata',-34.9215,-57.9545]],
+               ['Dolores',-36.3132,-57.6792],['Olavarría',-36.8927,-60.3225],['Bahía Blanca',-38.7196,-62.2724],['La Plata',-34.9215,-57.9545],
+               ['Azul',-36.7769,-59.8585],['Saladillo',-35.6383,-59.7779]],
+      puntos:7,
       envios:5,
       cosas:[['🦽','una silla de ruedas'],['🩺','un tensiómetro'],['🛏️','una cama ortopédica'],['🧤','una caja de guantes'],['🩹','gasas'],['💉','jeringas'],['🧴','alcohol en gel']],
       error:2.6,   // segundos que espera cuando le errás (para que vea cuál era)
@@ -1011,7 +1015,7 @@ const GAMES={
     run(b,done){ const M=CONFIG.contenido.mapa, D=MAPA_BA, NS='http://www.w3.org/2000/svg';
       const pr=(lat,lon)=>[(lon-D.lon0)*D.k*D.s,(D.lat0-lat)*D.s];
       const mk=(tag,at,txt)=>{ const e=document.createElementNS(NS,tag); for(const k in at) e.setAttribute(k,at[k]); if(txt!=null) e.textContent=txt; return e; };
-      const n=Math.min(M.envios,M.lugares.length), rondas=shuffle(M.lugares.map((_,k)=>k)).slice(0,n), cosas=shuffle(M.cosas);
+      const cosas=shuffle(M.cosas);
       const q=el('div','gq mapq'), wrap=el('div','mapa'), prog=el('div','gnote'); b.append(q,wrap,prog);
       const svg=mk('svg',{viewBox:`0 0 ${D.W} ${D.H}`,role:'img','aria-label':'Mapa de la provincia de Buenos Aires'});
       svg.append(mk('rect',{width:D.W,height:D.H,fill:'#bfe3f5'}), mk('path',{d:D.vec,fill:'#efe8d6',stroke:'#d3c7a6','stroke-width':1.5}),
@@ -1019,15 +1023,25 @@ const GAMES={
         mk('text',{x:D.W-24,y:D.H-40,'text-anchor':'end',class:'mar'},'Mar Argentino'));
       const [sx,sy]=pr(M.sede[1],M.sede[2]); const sede=mk('g',{class:'sede'}); sede.append(mk('rect',{x:sx-15,y:sy-15,width:30,height:30,rx:7}), mk('text',{x:sx-12,y:sy+46},M.sede[0])); svg.append(sede);
       // cada nombre busca un lugar libre (derecha, izquierda, arriba, abajo) para no pisar otros puntos ni otros nombres
-      const pts=M.lugares.map(([nom,lat,lon])=>{ const [x,y]=pr(lat,lon); return {nom,x,y}; }), choca=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+      // elige los lugares de esta partida: al azar, sin dos muy pegados y sin tapar a Dar Salud
+      const pts=[]; for(const [nom,lat,lon] of shuffle(M.lugares)){ const [x,y]=pr(lat,lon); if(Math.hypot(x-sx,y-sy)<45||pts.some(o=>Math.hypot(o.x-x,o.y-y)<58)) continue; pts.push({nom,x,y}); if(pts.length>=(M.puntos||99)) break; }
+      const n=Math.min(M.envios,pts.length), rondas=shuffle(pts.map((_,k)=>k)).slice(0,n);
+      const choca=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
       const ocup=[[sx-17,sy-17,sx+17,sy+17],[sx-14,sy+22,sx+128,sy+54], ...pts.map(d=>[d.x-24,d.y-24,d.x+24,d.y+24])];
-      const dots=pts.map((d,k)=>{ const {x,y,nom}=d, w=nom.length*15+8, otros=ocup.filter((_,j)=>j!==k+2);
+      wrap.append(svg); const med=mk('text',{class:'medir'}); svg.append(med);
+      const ancho=t=>{ med.textContent=t; let a=0; try{ a=med.getComputedTextLength(); }catch(e){} return (a>0? a : t.length*18)+10; };
+      // primero ubica los nombres de más a la derecha (la costa, donde hay menos lugar); nunca tapa un punto
+      const nDots=ocup.length, pos=[];
+      pts.map((d,k)=>k).sort((a,b)=>pts[b].x-pts[a].x).forEach(k=>{ const {x,y,nom}=pts[k], w=ancho(nom);
         const lado=(tx,ty,an)=>{ const x0= an==='start'? tx : an==='end'? tx-w : tx-w/2; return [tx,ty,an,[x0-2,ty-26,x0+w+2,ty+6]]; };
         const cand=[lado(x+28,y+10,'start'),lado(x-28,y+10,'end'),lado(x,y-32,'middle'),lado(x,y+52,'middle'),lado(x+22,y-30,'end'),lado(x-22,y-30,'start'),lado(x+22,y+54,'end'),lado(x-22,y+54,'start')];
         const dentro=c=>c[3][0]>=4&&c[3][2]<=D.W-4&&c[3][1]>=4&&c[3][3]<=D.H-4;
-        const c=cand.find(c=>dentro(c)&&!otros.some(o=>choca(c[3],o)))||cand.find(dentro)||cand[0]; ocup.push(c[3]);
+        const costo=c=>ocup.reduce((a,o,j)=> j===k+2? a : a+(choca(c[3],o)? (j<nDots? 1000 : 1) : 0), 0)+(dentro(c)? 0 : 100000);
+        let mejor=cand[0], cm=Infinity; for(const c of cand){ const v=costo(c); if(v<cm){ cm=v; mejor=c; } if(v===0) break; }
+        ocup.push(mejor[3]); pos[k]=mejor; });
+      const dots=pts.map(({x,y,nom},k)=>{ const c=pos[k];
         const g=mk('g',{class:'lug'}); g.append(mk('circle',{cx:x,cy:y,r:20}), mk('text',{x:c[0],y:c[1],'text-anchor':c[2]},nom)); svg.append(g); return {g,x,y,nom}; });
-      wrap.append(svg);
+      med.remove();
       let i=-1, errores=0, busy=true, hintTo=0; const t0=performance.now();
       function siguiente(){ i++; clearTimeout(hintTo); if(i>=n) return fin(); const L=dots[rondas[i]], c=cosas[i%cosas.length];
         q.replaceChildren(el('span','mi',c[0]), el('span',null,` Tengo que mandar ${c[1]} a `), el('b',null,L.nom), el('span','sub','¿Me marcás dónde queda?'));
