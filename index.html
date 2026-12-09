@@ -1540,7 +1540,7 @@ function loop(t){ let dt=Math.min(.05,(t-last)/1000)*TS; last=t;
       if(fps<40&&SHADOWS) setShadows(false); else if(fps<30&&DPR>1){ DPR=1; renderer.setPixelRatio(1); resize(); fpsDone=true; } else fpsDone=true; } }
   sonidosAuto(t); gritosUpdate(t); renderer.render(scene,camera); requestAnimationFrame(loop); }
 let blinkT=0, blinkOn=false, lastTurn=null;
-function sonidosAuto(t){ const on=playing&&!paused; const mx=CONFIG.modos[MODE].max||CONFIG.modos[MODE].crucero; motor(on, clamp(P.v/mx,0,1));
+function sonidosAuto(t){ const on=playing&&!paused; const MM=CONFIG.modos[MODE]||CONFIG.modos.facil, mx=MM.max||MM.crucero; /* MODE puede estar vacío mientras carga Firebase */ motor(on, clamp(P.v/mx,0,1));
   const guino= on && ((P.turn&&P.turn.m!=='S') || queued==='L' || queued==='R');
   if(guino){ if(t>=blinkT){ blinkT=t+380; blinkOn=!blinkOn; beep(blinkOn?1900:1450,.02,'square',.022); } } else blinkT=0;
   if(on&&P.turn&&P.turn!==lastTurn&&P.turn.m!=='S'&&P.v>6.5) sndChirrido(clamp((P.v-6.5)/8,0,1)); lastTurn=P.turn; }
