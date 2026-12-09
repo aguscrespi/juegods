@@ -192,6 +192,19 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 .bigscore small{font-size:20px;color:var(--muted)}
 .gnote{color:var(--coral);text-align:center;font-family:var(--mono);font-size:12px;margin:4px 0}
 .gdesc{color:#fff!important;text-align:center}
+.rjue{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:12px 0 6px}
+.rj{background:rgba(255,255,255,.08);border:2px solid transparent;border-radius:14px;padding:10px 4px;text-align:center;transition:transform .08s,background .08s}
+.rj .ri{display:block;font-size:30px;line-height:1.1}.rj .rn{display:block;font-size:13px;font-weight:800;margin-top:3px}
+.rj.on{background:var(--gold);color:var(--blue);border-color:#fff;transform:scale(1.08)}.rj.ya{opacity:.35}.rj.ya .rn::after{content:' ✓'}
+.pcat{display:block;width:fit-content;margin:4px auto 8px;padding:7px 16px;border-radius:999px;font-weight:900;font-size:17px;color:#fff;background:#8b5cf6;transition:transform .12s}
+.pcat.empresa{background:#f59e0b;color:#1b1b1f}.pcat.pop{transform:scale(1.15)}
+.quien-q{color:var(--muted)!important;margin-top:0}.gq.frase{font-style:italic;background:#fff;color:#3b1d6e;border-radius:14px;padding:12px;font-size:20px}
+.dtit{font-size:19px;min-height:40px}
+.dcampo{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:1px;font-family:var(--mono);font-size:clamp(18px,6.2vw,26px);font-weight:700;background:#fff;color:#0b1f4d;border-radius:14px;padding:14px 8px;margin:6px 0;min-height:64px}
+.dc.hueco{color:#9aa3b5;border-bottom:3px solid #c3c9d6;min-width:.75em;text-align:center}.dc.act{color:var(--blue);border-bottom-color:var(--blue);background:#e6f0ff}
+.dc.bien{color:#16a34a;border-bottom:3px solid #16a34a;min-width:.75em;text-align:center}.dc.mal{color:#dc2626;border-bottom:3px solid #dc2626;min-width:.75em;text-align:center}
+.tecl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.tk{height:56px;border:0;border-radius:14px;background:#fff;color:var(--blue);font-family:var(--mono);font-size:26px;font-weight:700;box-shadow:inset 0 -4px 0 #c8d3ea}
+.tk:active{transform:translateY(2px);box-shadow:none}.tk:last-child{grid-column:2}
 .mapq{flex-direction:column;gap:2px;font-size:19px;min-height:84px;background:rgba(255,255,255,.08);border-radius:14px;padding:8px 10px}
 .mapq .mi{font-size:26px}.mapq b{color:var(--gold);font-size:24px}.mapq .sub{display:block;font-size:15px;font-weight:600;opacity:.85}
 .mapa svg{display:block;width:100%;height:auto;max-height:54vh;margin:4px auto 0;border-radius:14px;touch-action:manipulation;-webkit-user-select:none;user-select:none;background:#bfe3f5}
@@ -293,7 +306,7 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
     </div>
     <div class="row"><button class="btn primary" id="go" disabled>Elegí cómo manejar</button></div>
     <p class="err" id="s-err" role="alert"></p>
-    <div class="tests" id="s-tests"><button data-k="0">🧪 Mapa</button><button data-k="1">🧪 Presión</button><button data-k="2">🧪 Siglas</button><button data-k="4">🧪 Viaje urgente</button></div>
+    <div class="tests" id="s-tests"><button data-g="mapa">🧪 Mapa</button><button data-g="preguntados">🧪 Preguntados</button><button data-g="siglas">🧪 Siglas</button><button data-g="dato">🧪 Dato</button><button data-g="cargar">🧪 Cargá</button><button data-k="4">🧪 Viaje urgente</button></div>
   </div>
 </div>
 
@@ -356,28 +369,41 @@ const CONFIG={
   inicio:{ quien:'Toti', texto:'Buen día{nombre}, hoy necesitamos que nos des una mano para hacer varias cosas, ¿podrás?\nComo primer tarea, pasá por el Depósito que Ova te va a dar unos insumos para llevar a un paciente.' },
   llamada:{ quien:'Romina', texto:'¡Hola! Te habla Romina Brizio, de Énfasis. Tenemos un paciente que nos necesita urgente. ¿Nos pasás a buscar con Jorge?' },
   historia:[
-    { parada:'deposito', mision:'Buscá los insumos en el depósito', habla:'Ova',
-      texto:'¡Hola! Lo de Doña Elsa ya está listo. Pero antes ayudame con algo: tengo que mandar unos envíos al interior y no me acuerdo bien dónde queda cada lugar. ¿Me los marcás en el mapa?',
-      juego:{ nombre:'¿A dónde va cada envío?', icono:'🗺️', id:'insumos' },
-      gracias:'¡Gracias! Ya salen todos. Te cargué lo de Doña Elsa en la camioneta: llevaselo.', graciasBajo:'¡Gracias igual! Algunos los busqué yo en el mapa. Te cargué lo de Doña Elsa: llevaselo.' },
-    { parada:'elsa', mision:'Llevale los insumos a Doña Elsa', habla:'Doña Elsa',
-      texto:'¡Pasá, pasá! Qué suerte que viniste. ¿Me tomás la presión?',
-      juego:{ nombre:'Tomale la presión', icono:'🩺', id:'presion' },
-      gracias:'¡Gracias! Me quedo mucho más tranquila.', graciasBajo:'Gracias igual, querido. ¡La próxima me la tomás mejor!',
+    // ruleta:true = al llegar gira la ruleta de juegos (CONFIG.ruleta). resumen = cómo lo nombra Graciela al final.
+    { parada:'deposito', mision:'Buscá los insumos en el depósito', habla:'Ova', resumen:'Osvaldito', ruleta:true,
+      texto:'¡Hola! Lo de Doña Elsa ya está listo. Antes de que te lo lleves, ¿me das una mano con algo? Girá la ruleta y vemos qué te toca.',
+      gracias:'¡Gracias! Te cargué lo de Doña Elsa en la camioneta: llevaselo.', graciasBajo:'¡Gracias igual! Te cargué lo de Doña Elsa en la camioneta: llevaselo.' },
+    { parada:'elsa', mision:'Llevale los insumos a Doña Elsa', habla:'Doña Elsa', ruleta:true,
+      texto:'¡Pasá, pasá! Qué suerte que viniste. Ya que estás, ¿me ayudás con algo? Girá la ruleta.',
+      gracias:'¡Gracias! Me alegraste el día.', graciasBajo:'¡Gracias igual! Lo importante es que viniste.',
       despues:{ quien:'Sofía', texto:'¿Podés pasar por el Centro de Rehabilitación? Tengo una facturación para llevar a la obra social.' } },
-    { parada:'rehab', mision:'Andá a Rehabilitación (en la sede): te espera Sofía', habla:'Sofía',
-      texto:'¡Hola! Tengo que mandar esta facturación, pero no sé de qué obra social es… ¿Me ayudás con las siglas?',
-      juego:{ nombre:'Adiviná la obra social', icono:'🏥', id:'siglas' },
-      gracias:'¡Esa era! Llevásela a la obra social, porfa.', graciasBajo:'Bueno, ya la averigüé yo. Llevásela a la obra social, porfa.' },
-    { parada:'obra', mision:'Llevá la facturación a la obra social', habla:'Mesa de entradas',
-      texto:'Recibido, ¡muchas gracias! Ya queda presentada.', luego:'llamada' },
-    { parada:'enfasis', mision:'Buscá a Romina Brizio y Jorge Hoffmann en Énfasis', habla:'Romina',
-      texto:'¡Gracias por venir! Ya subimos con Jorge. Hay que llegar rápido a lo del paciente.', urgente:true },
+    { parada:'rehab', mision:'Andá a Rehabilitación (en la sede): te espera Sofía', habla:'Sofía', ruleta:true,
+      texto:'¡Hola! Ya tengo la facturación para la obra social, pero antes ayudame con algo. Girá la ruleta.',
+      gracias:'¡Gracias! Llevale la facturación a la obra social, porfa.', graciasBajo:'Bueno, lo termino yo. Llevale la facturación a la obra social, porfa.' },
+    { parada:'obra', mision:'Llevá la facturación a la obra social', habla:'Mesa de entradas', resumen:'La gente de la obra social', ruleta:true,
+      texto:'Buenas, ¿viene a entregar la facturación? Pase. Mientras la reviso, ¿me ayuda con algo? Gire la ruleta.',
+      gracias:'Recibido, ¡muchas gracias! Ya queda presentada.', graciasBajo:'Recibido, ¡gracias igual! Ya queda presentada.', luego:'llamada' },
+    { parada:'enfasis', mision:'Buscá a Romina Brizio y Jorge Hoffmann en Énfasis', habla:'Romina', ruleta:true, urgente:true,
+      texto:'¡Hola! Ya bajamos con Jorge. Antes de salir, ¿nos ayudás con algo rapidito? Girá la ruleta.',
+      gracias:'¡Listo! Subimos con Jorge: hay que llegar rápido a lo del paciente.', graciasBajo:'¡Listo! Subimos con Jorge: hay que llegar rápido a lo del paciente.' },
     { parada:'paliativo', mision:'Llevalos a lo del paciente', habla:'Romina',
       texto:'Llegamos justo, gracias.', tarde:'Ya llegamos. Gracias por traernos.' },
     { parada:'sede', mision:'Volvé a la sede: Graciela te quiere ver', habla:'Graciela',
       texto:'¡Gracias por tu gran día! Estamos en casa con vos. 💙', fin:true }
   ],
+  // Ruleta de juegos: en cada parada con ruleta:true sale uno al azar, sin repetir en la misma partida.
+  // Si hay más juegos que paradas, cada partida usa algunos. pedido = lo que te pide la persona cuando le toca ese juego.
+  ruleta:{
+    juegos:['mapa','preguntados','siglas','dato','cargar'],
+    pedidos:{
+      mapa:'Tengo que mandar unos envíos al interior y no me acuerdo dónde queda cada lugar. ¿Me los marcás en el mapa?',
+      preguntados:'¿Jugamos un Preguntados de Dar Salud? A ver cuánto sabés de la empresa y de tus compañeros.',
+      siglas:'Tengo unas facturas y no sé de qué obra social es cada una. ¿Me ayudás con las siglas?',
+      dato:'Tengo que llenar un formulario y no me acuerdo de unos datos de la empresa. ¿Me los completás?',
+      cargar:'Tengo que armar un pedido de insumos y se me mezcló todo. ¿Me separás lo que va?',
+      presion:'Ando medio mareado… ¿me tomás la presión?'
+    }
+  },
   // Gritos cuando chocás en Difícil (salen en un globito). Con voz:true el celular además los lee en voz alta (decidido 09/12: sin voz)
   reacciones:{
     otros:['¡Eh, maestro! ¿Dónde sacaste el registro?','¡Fijate por dónde vas!','¡Pero mirá lo que hiciste!','¡Ay, mi auto nuevo!','¡Uy, la chapa!','¡Con la camioneta de Dar Salud, encima!','¡Te voy a acusar con Graciela!','¡Así no se llega a domicilio!','¡Más despacio, que no sos una ambulancia!','¡Epa, epa, epa!'],
@@ -387,15 +413,80 @@ const CONFIG={
   // Lo que dice Graciela al final, según cómo te fue (bien: 80 puntos o más; medio: 50 a 79; mal: menos de 50)
   resumen:{
     intro:'¡Volviste! Ya me contaron todo de tu día:',
-    // el mapa va por tiempo: bien = sin errores, medio = 1 o 2 errores, mal = 3 o más
-    insumos:{ icono:'🗺️', bien:'Osvaldito dice que despachaste todos los envíos sin un error.', medio:'Osvaldito dice que con los envíos le erraste poquito.', mal:'Osvaldito dice que algunos envíos los tuvo que buscar él en el mapa.' },
-    presion:{ icono:'🩺', bien:'Doña Elsa quedó feliz: le tomaste la presión como un profesional.', medio:'Doña Elsa me llamó: la presión se la tomaste, aunque le costó un poquito.', mal:'Doña Elsa dice que la próxima le tomes la presión con más cuidado.' },
-    siglas:{ icono:'🏥', bien:'Sofía no sabe cómo agradecerte lo de las obras sociales.', medio:'Sofía dice que con las siglas la ayudaste bastante.', mal:'Sofía dice que la próxima repasan juntos las siglas.' },
+    // {quien} = la persona de la parada donde te tocó ese juego. El mapa va por tiempo: bien = sin errores, medio = 1 o 2, mal = 3 o más.
+    mapa:{ icono:'🗺️', bien:'{quien} dice que despachaste todos los envíos sin un error.', medio:'{quien} dice que con los envíos le erraste poquito.', mal:'{quien} dice que algunos envíos los tuvo que buscar en el mapa.' },
+    preguntados:{ icono:'❓', bien:'{quien} dice que en el Preguntados sos un crack.', medio:'{quien} dice que en el Preguntados te defendiste bien.', mal:'{quien} dice que en el Preguntados te falta conocer un poco más a la empresa.' },
+    siglas:{ icono:'🏥', bien:'{quien} no sabe cómo agradecerte lo de las obras sociales.', medio:'{quien} dice que con las siglas le diste una buena mano.', mal:'{quien} dice que la próxima repasan juntos las siglas.' },
+    dato:{ icono:'🧾', bien:'{quien} dice que te sabés los datos de la empresa de memoria.', medio:'{quien} dice que con los datos de la empresa casi, casi.', mal:'{quien} dice que hay que repasar los datos de la empresa.' },
+    cargar:{ icono:'📦', bien:'{quien} dice que separaste el pedido perfecto.', medio:'{quien} dice que separaste casi todo el pedido.', mal:'{quien} dice que el pedido lo terminó de separar después.' },
+    presion:{ icono:'🩺', bien:'{quien} dice que le tomaste la presión como un profesional.', medio:'{quien} dice que la presión se la tomaste, aunque le costó un poquito.', mal:'{quien} dice que la próxima le tomes la presión con más cuidado.' },
     paliativo:{ icono:'🚑', bien:'Llegaste a tiempo con Romina y Jorge a lo del paciente. Eso es lo más importante.', mal:'A lo del paciente llegaste un poco tarde, pero llegaste, y Romina y Jorge pudieron atenderlo.' },
     choques:{ icono:'🚐', cero:'Y la camioneta volvió impecable, sin un rayón. 👏', uno:'Eso sí: la camioneta volvió con un choque. Nada grave, la mandamos a lavar. 😅', varios:'Eso sí: ¡la camioneta volvió con {n} choques! Mañana la llevamos al chapista. 😅', muchos:'¡{n} choques! La camioneta parece salida de una película de acción. La próxima, más despacito. 🙈' }
   },
   contenido:{
-    // Juego del depósito: el mapa de la provincia de Buenos Aires.
+    // Preguntados de Dar Salud: 6 preguntas; antes de cada una gira la ruleta de categorías.
+    preguntados:{ n:6, segs:10,
+      // ¿Quién lo dijo?: [frase, nombre] (las frases de los globitos del juego de la oficina)
+      quienDijo:[
+        ["¿Querés ver fotos de mis cobayos?", "Luli Passaretti"],
+        ["Mandame las novedades.", "Lau Clavero"],
+        ["YOU ARE MY WONDERWALLLLLL 🎸", "Marcelo Campana"],
+        ["¿Hola? Ya le paso con el Centro de Rehabilitación.", "Mel Fidelibus"],
+        ["Decí un número del 1 al 10.", "Agus Crespi"],
+        ["Lo hacemos con IA y listo.", "Leandro Sesto"],
+        ["Agus… acá mandaron un mail.", "Cristian Rolon"],
+        ["¡MADONNA!", "Angeles Castillo"],
+        ["Mirá lo que me compré para la chata.", "Martin Britos"],
+        ["Shh, basta, euu.", "Andru Passaretti"],
+        ["¿Querés ver el instructivo?", "Yanina Villarreal"],
+        ["Shh… están hablando los hombres.", "Jorge Hoffmann"],
+        ["¡Vamos a morirrrrr!", "Jorge Hoffmann"],
+        ["Lejosky.", "Joha Meschino"],
+        ["Ahora no, tengo un Zoom.", "Iara Almada"],
+        ["HI MANSOS 👋", "Pato Coccia"],
+        ["¡QUÉ SARPA!", "Pato Coccia"],
+        ["Que mejoren las evoluciones.", "Leandra Ponsati"],
+        ["Autorizado.", "Toti Gomez"],
+        ["Busquen otro profesional.", "Toti Gomez"],
+        ["Llámenlo, no le escriban.", "Toti Gomez"],
+        ["El Fiat es una máquina. 🚗", "Nahuel Casco"],
+        ["Espero que Mauri termine la modificación.", "Sole Cayol"],
+        ["Me fumo un puchito y termino.", "Mauricio Pedrosa"],
+        ["Mandalo por Teams.", "Hugo Zinno"],
+        ["Pasalo por Teams.", "Pablo Rosende"],
+        ["¡¡¡Traé los tickets!!!", "Silvina Fredez"],
+        ["No hay plata.", "Silvina Fredez"],
+        ["¿Quién quiere un venenoso? ☕", "Sandra Di Nucci"],
+        ["¿Podés poner el kuelgue?", "Tomas Delgadillo"],
+        ["Yo no estaba.", "Sabrina Mendez"],
+        ["Les saco una fotito y listo. 📸", "Abril La Rama"],
+        ["Tranquilo, que yo te tapo el culo con ramas.", "Guille Méndez"],
+        ["La vida es fútbol.", "Matías Crespi"]
+      ],
+      // Dar Salud: las preguntas de la empresa del juego de la oficina
+      empresa:[   // la correcta es la de 'correct'; "Todas son correctas" queda siempre última
+      { q:"¿Cuál es el lema de Dar Salud?", opts:["Estamos en casa con vos","Tu salud, nuestra meta","Cuidamos lo que más querés","Siempre cerca tuyo"], correct:0 },
+      { q:"¿A qué se dedica Dar Salud?", opts:["Internación domiciliaria","Venta de medicamentos","Es una obra social","Clínica de día"], correct:0 },
+      { q:"¿Quién es el contador de la empresa?", opts:["Gabriel Loredo","Pablo Rosende","Charly Villarreal","Toti Gomez"], correct:0 },
+      { q:"¿Quién es la tesorera?", opts:["Silvina Fredez","Laura","Luli Passaretti","Sandra Di Nucci"], correct:0 },
+      { q:"¿Cuál es el interno de Graciela?", opts:["120","102","210","112"], correct:0 },
+      { q:"¿Qué significa la sigla PAMI?", opts:["Programa de Atención Médica Integral","Plan de Asistencia Médica Integral","Programa Argentino de Medicina Integral","Plan de Atención a Mayores Integrado"], correct:0 },
+      { q:"¿Cuál es el CUIT de Dar Salud?", opts:["30-71048505-0","30-71048550-0","30-71084505-0","30-71048505-9"], correct:0 },
+      { q:"¿Cuál es la dirección del depósito de Dar Salud?", opts:["Dean Funes 1452","La Rioja 2371","Juan B. Justo esq. Italia","Av. Champagnat 2471"], correct:0 },
+      { q:"¿Cuál es el apodo de Jorge Hoffmann?", opts:["Narigón","Máquina sexual","Michael Phelps","Todas son correctas"], correct:3 },
+      { q:"¿Qué ID tiene la cama ortopédica en el sistema?", opts:["185","615","784","A78A61"], correct:0 },
+      { q:"¿Cuántas sucursales tiene Dar Salud? (sin contar casa central)", opts:["10","4","7","16"], correct:0 },
+      { q:"¿Cuál es la fecha de cumpleaños de Graciela?", opts:["12/12","23/09","1/04","28/07"], correct:0 }
+    ]
+    },
+    // Completá el dato: # = número que hay que completar; resp = esos números en orden
+    datos:[
+      { titulo:'Dirección de Dar Salud (sede)', icono:'🏢', mask:'La Rioja ####', resp:'2371' },
+      { titulo:'Dirección de Énfasis', icono:'🏥', mask:'Rodríguez Peña ####', resp:'4655' },
+      { titulo:'Dirección del depósito', icono:'📦', mask:'Deán Funes ####', resp:'1452' },
+      { titulo:'CUIT de Dar Salud', icono:'🧾', mask:'30-71######-#', resp:'0485050' }
+    ],
+    // Mapa de la provincia de Buenos Aires.
     // lugares: [nombre, latitud, longitud]. En cada partida aparecen "puntos" lugares al azar (rotan) y se preguntan "envios" de esos.
     // Si dos ciudades quedan muy pegadas en el mapa (ej.: Azul y Olavarría), no salen juntas en la misma partida.
     mapa:{
@@ -409,7 +500,7 @@ const CONFIG={
       error:2.6,   // segundos que espera cuando le errás (para que vea cuál era)
       ayuda:15     // a los 15 s sin tocar nada, titila el punto correcto
     },
-    insumos:{ // (ya no se usa: era el juego viejo del depósito) lo que hay que cargar para Doña Elsa y lo que NO va
+    insumos:{ // Cargá solo lo que va: lo que está en la lista del pedido (id, ícono, nombre) y lo que NO va
       van:[['guantes','🧤','Guantes'],['gasas','🩹','Gasas'],['jeringas','💉','Jeringas'],['alcohol','🧴','Alcohol en gel'],['tensio','🩺','Tensiómetro'],['silla','🦽','Silla de ruedas']],
       no:[['🏐','Pelota'],['☂️','Paraguas'],['🍕','Pizza'],['🧸','Peluche'],['🎸','Guitarra'],['🔧','Llave inglesa'],['🧉','Mate'],['📺','Tele'],['🎂','Torta'],['🛹','Patineta']] },
     siglas:[
@@ -422,7 +513,14 @@ const CONFIG={
       ['OSPSA','Obra Social del Personal de la Sanidad Argentina'],['OSUTHGRA','Obra Social de la Unión de Trabajadores del Turismo, Hoteleros y Gastronómicos'],
       ['OSCHOCA','Obra Social de Choferes de Camiones'],['DOSUBA','Dirección de Obra Social de la Universidad de Buenos Aires']] }
 };
-const MAXP=400; // 3 juegos + viaje urgente, 100 cada uno
+const MAXP=400; // puntos que se mandan al ranking (las reglas de Firebase aceptan hasta 400): los juegos + el viaje urgente se escalan a 400
+// Ruleta de juegos: qué juego toca en cada parada (se arma al empezar la partida y se guarda para retomar)
+const RSTOPS=CONFIG.historia.map((h,i)=>h.ruleta?i:-1).filter(i=>i>=0), slotOf=i=>RSTOPS.indexOf(i);
+let ASIG=[], FORZAR=null;
+function nuevaAsig(from){ const base=CONFIG.ruleta.juegos.filter(g=>GAMES[g]); let pool=shuffle(base); while(pool.length<RSTOPS.length) pool=pool.concat(shuffle(base));
+  pool=pool.slice(0,RSTOPS.length); if(FORZAR&&GAMES[FORZAR]){ const k=Math.max(0,slotOf(from)); const j=pool.indexOf(FORZAR); if(j>=0) pool.splice(j,1); else pool.pop(); pool.splice(k,0,FORZAR); } return pool; }
+const rawMax=()=>100*(RSTOPS.length+1), penRaw=()=>CONFIG.penalPorPunto*MAXP/rawMax();   // segundos que suma cada punto que falta en un juego
+const segTxt=x=>(Math.round(x*10)/10).toFixed(1).replace('.',',');
 
 /* ===================== sonido ===================== */
 let actx=null, MUTE=false;
@@ -951,9 +1049,9 @@ async function marcarInicio(){ if(!RUN||!DB) return; const C=COLS();
   const ref=DB.collection(C.i).doc(RUN.id); try{ await ref.set({t0:SVT(),tok:RUN.tok}); }catch(e){ console.warn(e); }
   for(let k=0;k<3;k++){ try{ const s=await ref.get(); if(s.exists&&s.data().tok===RUN.tok){ const t=s.data().t0; saveRun({t0s:t.seconds,t0n:t.nanoseconds,t0ms:t.toMillis(),sinInicio:false}); return; } }catch(e){ console.warn(e); } await new Promise(r=>setTimeout(r,1500)); }
   saveRun({t0ms:Date.now(),sinInicio:true}); }
-function detalleTxt(){ const r=results; return `insumos ${r.insumos||0} · presión ${r.presion||0} · siglas ${r.siglas||0} · urgente ${r.paliativo||0} · choques ${crashes}`; }
+function detalleTxt(){ const r=results; return `${ASIG.map(g=>g+' '+(r[g]||0)).join(' · ')} · urgente ${r.paliativo||0} · choques ${crashes}`; }
 async function enviarRanking(){ if(!RUN||!DB) return {ok:false,msg:'sin'}; if(RUN.sinInicio||RUN.t0s==null) return {ok:false,msg:'No se pudo registrar la hora de inicio. Mostrale esta pantalla a Agustín.'};
-  const C=COLS(), got=['insumos','presion','siglas','paliativo'].reduce((a,k)=>a+(results[k]||0),0);
+  const C=COLS(), got=score().got;
   const data={nombre:RUN.nombre,modo:RUN.modo,puntos:Math.round(got),choques:crashes|0,t0:new firebase.firestore.Timestamp(RUN.t0s,RUN.t0n),t1:SVT(),detalle:detalleTxt().slice(0,400),tok:RUN.tok}; if(FASE!=='fiesta') data.jid=RUN.jid;
   const ref=DB.collection(C.r).doc(RUN.id); let err=null; try{ await ref.set(data); }catch(e){ err=e; }
   try{ const s=await ref.get(); if(s.exists&&s.data().tok===RUN.tok){ const d=s.data(); saveRun({enviado:true,done:true}); return {ok:true, real:(d.t1.toMillis()-d.t0.toMillis())/1000}; } if(err) throw err; throw new Error('no quedó guardado'); }
@@ -973,12 +1071,13 @@ function readyStart(){ const on=FASE==='beta'||FASE==='fiesta', who= !on || (ME&
   $('#go').textContent= FASE==='cargando'? 'Cargando…' : on&&cerrado()? 'El juego ya cerró' : ok? '¡Arrancar!' : on&&!ME? 'Buscá tu nombre' : on&&pinVal().length<4? 'Poné los 4 números del DNI' : 'Elegí cómo manejar'; }
 const MSG_CERRADO=()=>`El juego ${CIERRE!=null? 'cerró a las '+horaTxt(CIERRE) : 'ya cerró'}. ¡Gracias por jugar! Mirá el ranking en la pantalla.`;
 $('#go').onclick=async()=>{ ensureAudio(); if(FASE==='beta'||FASE==='fiesta'){ const g=$('#go'); g.disabled=true; g.textContent='Validando…'; await refrescarEstado(); if(cerrado()){ $('#s-err').textContent=MSG_CERRADO(); setupStart(); return; } const r=await crearCarrera(); if(!r.ok){ $('#s-err').textContent=r.msg; readyStart(); try{ $('#s-err').scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} return; } } else RUN=null; startGame(0); };
-$('#s-resume-go').onclick=()=>{ ensureAudio(); const sv=RESUME; RUN=sv; ME={id:sv.jid,nombre:sv.nombre,codigo:sv.codigo}; MODE=sv.modo; CHAR=sv.char??0;
+$('#s-resume-go').onclick=()=>{ ensureAudio(); const sv=RESUME; RUN=sv; ASIG=Array.isArray(sv.asig)? sv.asig.slice() : []; ME={id:sv.jid,nombre:sv.nombre,codigo:sv.codigo}; MODE=sv.modo; CHAR=sv.char??0;
   if(!sv.t0ms) return startGame(0); if(sv.mi>=CONFIG.historia.length){ results=Object.assign({},sv.results||{}); crashes=sv.crashes|0; t0=performance.now()-Math.max(0,Date.now()-sv.t0ms); $('#start').hidden=true; return finish(); } startGame(sv.mi,false,sv); };
-document.querySelectorAll('.tests button').forEach(b=>b.onclick=()=>{ if(CHAR==null) CHAR=0; if(!MODE) MODE='facil'; RUN=null; ensureAudio(); startGame(+b.dataset.k,true); });
+document.querySelectorAll('.tests button').forEach(b=>b.onclick=()=>{ if(CHAR==null) CHAR=0; if(!MODE) MODE='facil'; RUN=null; ensureAudio(); FORZAR=b.dataset.g||null; startGame(+(b.dataset.k||0),true); });
 
 function startGame(from,jump,sv){ mi=from; preCall=false; queued=null; t0=0; crashes=0; urg=null; results={}; t1=0; arriving=false; gas=brk=false;
-  if(sv){ results=Object.assign({},sv.results||{}); crashes=sv.crashes|0; } else if(from>0) for(const h of CONFIG.historia.slice(0,from)) if(h.juego) results[h.juego.id]=100;
+  ASIG= sv&&Array.isArray(sv.asig)&&sv.asig.length===RSTOPS.length? sv.asig.slice() : nuevaAsig(from); FORZAR=null; if(RUN&&!sv) saveRun({asig:ASIG});
+  if(sv){ results=Object.assign({},sv.results||{}); crashes=sv.crashes|0; } else if(from>0) CONFIG.historia.slice(0,from).forEach((h,i)=>{ if(h.ruleta) results[ASIG[slotOf(i)]]=100; else if(h.juego) results[h.juego.id]=100; });
   document.body.classList.toggle('hard',MODE==='dificil'); $('#pedals').hidden=MODE!=='dificil';
   $('#start').hidden=true; $('#final').hidden=true; $('#hud').hidden=false; $('#ctl').hidden=false; playing=true; paused=true;
   const st=jump? CONFIG.paradas[CONFIG.historia[from].parada] : sv&&from>0? CONFIG.paradas[CONFIG.historia[from-1].parada] : CONFIG.paradas.sede;
@@ -1023,7 +1122,7 @@ function runMC(body,items,secs,done,opt={}){ let i=0, pts=0, ok=0; const n=items
   next(); }
 
 const GAMES={
-  insumos:{ nombre:'¿A dónde va cada envío?', icono:'🗺️', soloTiempo:true,
+  mapa:{ nombre:'¿A dónde va cada envío?', icono:'🗺️', corto:'Mapa de envíos', soloTiempo:true,
     desc:'Ova te dice a qué ciudad va cada envío y vos tocás en el mapa el punto de esa ciudad. Son 5 envíos. Acá no hay puntos: cuenta el tiempo. Si le errás, te muestra cuál era y perdés unos segundos.',
     run(b,done){ const M=CONFIG.contenido.mapa, D=MAPA_BA, NS='http://www.w3.org/2000/svg';
       const pr=(lat,lon)=>[(lon-D.lon0)*D.k*D.s,(D.lat0-lat)*D.s];
@@ -1070,7 +1169,62 @@ const GAMES={
       function fin(){ busy=true; clearTimeout(hintTo); const segs=(performance.now()-t0)/1000, nivel= errores===0? 'bien' : errores<=2? 'medio' : 'mal';
         setTimeout(()=>done(100,`${n-errores} de ${n} bien de una · ${errores} ${errores===1?'error':'errores'} · ${Math.round(segs)} s`,{nivel,segs}),300); }
       siguiente(); } },
-  presion:{ nombre:'Tomale la presión', icono:'🩺',
+  cargar:{ nombre:'Cargá solo lo que va', icono:'📦', corto:'Cargá lo que va',
+    desc:'Van apareciendo cosas en el estante. Tocá solo las que están en la lista del pedido. ¡Lo que no va, ni lo toques! Tenés 40 segundos.',
+    run(b,done){ const DOC=CONFIG.contenido.insumos.van, JUNK=CONFIG.contenido.insumos.no; const got=new Set(); let wrong=0, over=false; const t0=performance.now();
+      const ck=el('div','checklist'); const rows={}; DOC.forEach(([k,i,n])=>{ const r=el('div','ck'); r.append(el('span','ck-b',''),el('span',null,i+' '+n)); ck.append(r); rows[k]=r; }); b.append(ck);
+      const t=timer(b,40,()=>fin()); const shelf=el('div','shelf'); b.append(shelf);
+      const slots=[...Array(6)].map(()=>{ const d=el('button','box'); d.disabled=true; shelf.append(d); return {d,it:null,to:0}; });
+      function clear(o){ o.it=null; o.d.className='box'; o.d.disabled=true; o.d.replaceChildren(); clearTimeout(o.to); }
+      slots.forEach(o=>o.d.onclick=()=>{ if(over||!o.it) return; const it=o.it;
+        if(it.k&&!got.has(it.k)){ got.add(it.k); rows[it.k].classList.add('on'); good(); o.d.classList.add('ok'); if(got.size===DOC.length) return setTimeout(fin,250); }
+        else { wrong++; bad(); o.d.classList.add('no'); } o.it=null; setTimeout(()=>clear(o),260); });
+      (function spawn(){ if(over) return; const free=slots.filter(o=>!o.it), e=(performance.now()-t0)/1000;
+        if(free.length){ const o=free[rnd(0,free.length-1)]; const pend=DOC.filter(d=>!got.has(d[0]));
+          const it=(Math.random()<.5&&pend.length)? (d=>({k:d[0],i:d[1],n:d[2]}))(pend[rnd(0,pend.length-1)]) : (j=>({k:null,i:j[0],n:j[1]}))(JUNK[rnd(0,JUNK.length-1)]);
+          o.it=it; o.d.disabled=false; o.d.className='box up'; o.d.replaceChildren(el('span','pi',it.i),el('span','pn',it.n)); o.to=setTimeout(()=>{ if(o.it===it) clear(o); },Math.max(1300,2000-e*15)); }
+        setTimeout(spawn,Math.max(450,700-e*5)); })();
+      function fin(){ if(over) return; over=true; t.stop(); slots.forEach(clear); const secs=(performance.now()-t0)/1000;
+        const sc=got.size*12+(got.size===DOC.length? Math.round(28*clamp((40-secs)/30,0,1)) : 0)-wrong*5;
+        setTimeout(()=>done(Math.max(0,sc),`${got.size} de ${DOC.length} cosas cargadas · ${wrong} ${wrong===1?'error':'errores'} · ${Math.round(secs)} s`),400); } } },
+
+  preguntados:{ nombre:'Preguntados de Dar Salud', icono:'❓', corto:'Preguntados',
+    desc:'Antes de cada pregunta gira la ruleta de categorías: 💬 ¿Quién lo dijo? (frases de tus compañeros) o 🏢 Dar Salud. Son 6 preguntas de 10 segundos: rápido y bien suma más.',
+    run(b,done){ const PC=CONFIG.contenido.preguntados, n=PC.n||6, secs=PC.segs||10;
+      const cats=shuffle(Array.from({length:n},(_,k)=> k%2? 'empresa' : 'quien')), emp=shuffle(PC.empresa), frs=shuffle(PC.quienDijo), nombres=[...new Set(PC.quienDijo.map(x=>x[1]))], usados=new Set();
+      const pill=el('div','pcat'), area=el('div'), prog=el('div','gnote'); b.append(pill,area,prog); let i=0, ei=0, pts=0, ok=0;
+      const nomCat={quien:'💬 ¿Quién lo dijo?', empresa:'🏢 Dar Salud'};
+      function item(cat){ if(cat==='empresa'&&ei<emp.length){ const e=emp[ei++]; const todas=e.opts.findIndex(o=>/todas son correctas/i.test(o)); const idx=shuffle(e.opts.map((_,k)=>k).filter(k=>k!==todas)); if(todas>=0) idx.push(todas); return {cat:'empresa', q:e.q, opts:idx.map(k=>e.opts[k]), correct:idx.indexOf(e.correct)}; }
+        const f=frs.find(x=>!usados.has(x[1]))||frs[0]; usados.add(f[1]); const opts=shuffle([f[1],...shuffle(nombres.filter(x=>x!==f[1])).slice(0,3)]); return {cat:'quien', q:'«'+f[0]+'»', opts, correct:opts.indexOf(f[1])}; }
+      function siguiente(){ if(i>=n) return done(pts,`${ok} de ${n} bien`); const it=item(cats[i]); prog.textContent=`Pregunta ${i+1} de ${n}`; area.replaceChildren();
+        // ruleta de categorías: alterna y frena en la que toca
+        const pasos=7+(it.cat==='quien'?0:1); let k=0;
+        (function giro(){ const c= (pasos-1-k)%2===0? it.cat : (it.cat==='quien'?'empresa':'quien'); pill.className='pcat '+c; pill.textContent=nomCat[c]; beep(520+(k%2)*140,.04,'square',.025); k++;
+          if(k<pasos) setTimeout(giro,70+(k/pasos)**2*230); else { pill.classList.add('pop'); setTimeout(()=>preguntar(it),450); } })(); }
+      function preguntar(it){ if(it.cat==='quien') area.append(el('div','gnote quien-q','¿Quién dice siempre esta frase?')); area.append(el('div','gq'+(it.cat==='quien'?' frase':''),it.q));
+        const t=timer(area,secs,()=>pick(-1)), grid=el('div','opts'); area.append(grid); let answered=false;
+        const btns=it.opts.map((o,k)=>{ const x=el('button','opt',o); x.onclick=()=>pick(k); grid.append(x); return x; });
+        function pick(k){ if(answered) return; answered=true; t.stop(); const g=k===it.correct; if(g){ ok++; pts+=(60+40*t.frac())/n; good(); } else bad();
+          btns.forEach((x,kk)=>{ x.disabled=true; if(kk===it.correct) x.classList.add('good'); else if(kk===k) x.classList.add('bad'); }); i++; setTimeout(siguiente,g?750:1400); } }
+      siguiente(); } },
+  dato:{ nombre:'Completá el dato', icono:'🧾', corto:'Completá el dato',
+    desc:'Completá los datos de la empresa número por número con el teclado: direcciones y el CUIT. Si le errás a un número, lo completo yo y ese no suma. Tenés 60 segundos.',
+    run(b,done){ const L=shuffle(CONFIG.contenido.datos), total=L.reduce((a,d)=>a+d.resp.length,0); let li=0, di=0, ok=0, mal=0, over=false, lock=true; const t0=performance.now();
+      const tit=el('div','gq dtit'), campo=el('div','dcampo'), tec=el('div','tecl'), prog=el('div','gnote'); const t=timer(b,60,()=>fin()); b.append(tit,campo,tec,prog);
+      for(const k of ['1','2','3','4','5','6','7','8','9','0']){ const x=el('button','tk',k); x.addEventListener('pointerdown',e=>{ e.preventDefault(); tecla(k); }); tec.append(x); }
+      let celdas=[];
+      function mostrar(){ if(li>=L.length) return fin(); const d=L[li]; di=0; tit.textContent=(d.icono?d.icono+' ':'')+d.titulo; campo.replaceChildren(); celdas=[];
+        for(const ch of d.mask){ if(ch==='#'){ const x=el('span','dc hueco','_'); campo.append(x); celdas.push(x); } else campo.append(el('span','dc fijo',ch===' '?'\u00a0':ch)); }
+        marcar(); prog.textContent=`Dato ${li+1} de ${L.length}`; lock=false; }
+      function marcar(){ celdas.forEach((x,k)=>x.classList.toggle('act',k===di)); }
+      function tecla(k){ if(over||lock) return; const d=L[li], r=d.resp[di], x=celdas[di]; x.textContent=r;
+        if(k===r){ ok++; good(); x.className='dc bien'; } else { mal++; bad(); vibrar(60); x.className='dc mal'; }
+        di++; if(di>=d.resp.length){ lock=true; li++; setTimeout(mostrar,650); } else marcar(); }
+      function fin(){ if(over) return; over=true; lock=true; t.stop(); const segs=(performance.now()-t0)/1000;
+        const sc=ok/total*80+(li>=L.length? 20*clamp((60-segs)/40,0,1) : 0);
+        setTimeout(()=>done(Math.max(0,sc),`${ok} de ${total} números bien · ${mal} ${mal===1?'error':'errores'} · ${Math.round(segs)} s`),400); }
+      mostrar(); } },
+  presion:{ nombre:'Tomale la presión', icono:'🩺', corto:'La presión',
     desc:'Son 3 pasos: 1) tocá dónde va el manguito; 2) apretá la pera varias veces para inflar hasta la zona verde, sin pasarte; 3) cuando se desinfla, te marco dónde empieza y dónde deja de latir: elegí cuánto le dio.',
     run(b,done){
       const W=340,H=300, dpr=Math.min(2,window.devicePixelRatio||1); const cv=document.createElement('canvas'); cv.className='tensio'; cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.scale(dpr,dpr);
@@ -1148,21 +1302,21 @@ const GAMES={
           setTimeout(()=>{ over=true; alive=false; done(p1+p2+p3,`Le dio ${real[0]}/${real[1]} · manguito ${p1}/20 · inflado ${p2}/40${ouches?` (${ouches} ¡ay!)`:''} · lectura ${p3}/40`); },1300); } }
     } },
 
-  siglas:{ nombre:'Adiviná la obra social', icono:'🏥',
+  siglas:{ nombre:'Adiviná la obra social', icono:'🏥', corto:'Siglas',
     desc:'Cada factura tiene la sigla de una obra social. Elegí su nombre completo para que Sofía sepa a quién mandarla. Son 6 facturas, 10 segundos cada una: rápido y bien suma más.',
     run(b,done){ const all=CONFIG.contenido.siglas; const items=shuffle(all).slice(0,6).map(([sg,nm])=>({q:sg,opts:[nm,...shuffle(all.filter(x=>x[0]!==sg)).slice(0,3).map(x=>x[1])],correct:0})); runMC(b,items,10,done,{cls:'sigla'}); } }
 };
-function openGame(c,h,st){ const G=GAMES[h.juego.id], head=()=>el('div','eyebrow',`Parada ${mi+1} de ${CONFIG.historia.length} · ${G.icono} ${G.nombre}`);
+function openGame(c,h,st,id){ id=id||h.juego.id; const G=GAMES[id], head=()=>el('div','eyebrow',`Parada ${mi+1} de ${CONFIG.historia.length} · ${G.icono} ${G.nombre}`);
   c.replaceChildren(head(), el('div','gicon',G.icono), el('h2',null,G.nombre), el('p','gdesc',G.desc), el('p','gnote','Un solo intento: cuando tocás Empezar, cuenta.'));
   const go=el('button','btn primary','¡Empezar!'); c.append(go);
   go.onclick=()=>{ ensureAudio(); const body=el('div'); c.replaceChildren(head(),body); let fin=false;
-    const cb=(score,detail,info)=>{ if(fin) return; fin=true; curDone=null; score=clamp(Math.round(score),0,100); results[h.juego.id]=score;
-      if(G.soloTiempo&&info){ results[h.juego.id+'_nivel']=info.nivel; const msg={bien:'¡Impecable!',medio:'¡Muy bien!',mal:'¡Listo!'}[info.nivel]; const sc=el('div','bigscore',String(Math.round(info.segs))); sc.append(el('small',null,' segundos'));
+    const cb=(score,detail,info)=>{ if(fin) return; fin=true; curDone=null; score=clamp(Math.round(score),0,100); results[id]=score;
+      if(G.soloTiempo&&info){ results[id+'_nivel']=info.nivel; const msg={bien:'¡Impecable!',medio:'¡Muy bien!',mal:'¡Listo!'}[info.nivel]; const sc=el('div','bigscore',String(Math.round(info.segs))); sc.append(el('small',null,' segundos'));
         c.replaceChildren(head(), el('h2',null,msg), sc, el('p','gdesc',detail), el('p','gnote','Este juego va solo por tiempo: no te resta puntos'));
-        c.append(talk(h.habla, info.nivel==='mal'&&h.graciasBajo? h.graciasBajo : h.gracias)); const b2=el('button','btn primary','Seguir'); c.append(b2); b2.onclick=()=>{ closeCard(); next(); }; return; }
+        c.append(talk(h.habla, info.nivel==='mal'&&h.graciasBajo? h.graciasBajo : h.gracias)); const b2=el('button','btn primary',h.urgente?'¡Vamos!':'Seguir'); c.append(b2); b2.onclick=()=>{ closeCard(); next(); }; return; }
       const msg= score>=85?'¡Impecable!' : score>=60?'¡Muy bien!' : score>=30?'Nada mal' : 'La próxima sale mejor'; const sc=el('div','bigscore',String(score)); sc.append(el('small',null,' / 100'));
-      c.replaceChildren(head(), el('h2',null,msg), sc, el('p','gdesc',detail)); if(score<100) c.append(el('p','gnote',`Los ${100-score} puntos que faltan suman ${((100-score)*CONFIG.penalPorPunto).toFixed(1).replace('.',',')} s a tu tiempo`));
-      c.append(talk(h.habla, score<30&&h.graciasBajo? h.graciasBajo : h.gracias)); const b2=el('button','btn primary','Seguir'); c.append(b2); b2.onclick=()=>{ closeCard(); next(); }; }; curDone=cb; G.run(body,cb); }; }
+      c.replaceChildren(head(), el('h2',null,msg), sc, el('p','gdesc',detail)); if(score<100) c.append(el('p','gnote',`Los ${100-score} puntos que faltan suman ${segTxt((100-score)*penRaw())} s a tu tiempo`));
+      c.append(talk(h.habla, score<30&&h.graciasBajo? h.graciasBajo : h.gracias)); const b2=el('button','btn primary',h.urgente?'¡Vamos!':'Seguir'); c.append(b2); b2.onclick=()=>{ closeCard(); next(); }; }; curDone=cb; G.run(body,cb); }; }
 let curDone=null;
 
 /* ===== llegar a una parada ===== */
@@ -1170,16 +1324,28 @@ function openStop(){ paused=true; gas=brk=false; document.querySelectorAll('.pd'
   c.append(el('div','eyebrow',`Parada ${mi+1} de ${CONFIG.historia.length} · ${st.nombre}`));
   if(h.parada==='paliativo'){ const el_=(performance.now()-urg.t0)/1000*1, late=Math.max(0,el_-urg.T); const lost=Math.min(100,Math.ceil(late*5)); results.paliativo=100-lost; urg.done=true; $('#urg').hidden=true; $('#pax').hidden=true;
     c.append(el('h2',null, late>0? 'Llegaron' : '¡Llegaron a tiempo!'), talk(h.habla, late>0? h.tarde : h.texto));
-    c.append(el('p',null, late>0? `Llegaste ${Math.ceil(late)} s tarde: perdés ${lost} puntos (+${lost*CONFIG.penalPorPunto} s).` : 'Llegaste a tiempo: sumás los 100 puntos del viaje.'));
+    c.append(el('p',null, late>0? `Llegaste ${Math.ceil(late)} s tarde: perdés ${lost} puntos (+${segTxt(lost*penRaw())} s).` : 'Llegaste a tiempo: sumás los 100 puntos del viaje.'));
     const b=el('button','btn primary','Seguir'); c.append(b); b.onclick=()=>{ closeCard(); next(); }; $('#card').hidden=false; return; }
   c.append(el('h2',null,st.nombre), h.fin? resumenDia(h.habla,h.texto) : talk(h.habla,h.texto));
   if(h.fin){ const b=el('button','btn gold','🏁 Ver mi tiempo final'); c.append(b); b.onclick=()=>{ $('#card').hidden=true; finish(); }; $('#card').hidden=false; return; }
+  if(h.ruleta){ const b=el('button','btn gold','🎡 ¡Girá la ruleta!'); c.append(b); b.onclick=()=>girarRuleta(c,h,st); $('#card').hidden=false; return; }
   if(h.juego){ const b=el('button','btn primary','Ayudar'); c.append(b); b.onclick=()=>openGame(c,h,st); $('#card').hidden=false; return; }
   const b=el('button','btn primary', h.urgente? '¡Vamos!' : 'Seguir'); c.append(b); b.onclick=()=>{ closeCard(); next(); }; $('#card').hidden=false; }
 function closeCard(){ $('#card').hidden=true; }
+// La ruleta recorre los juegos que todavía no jugaste y frena en el que toca (ASIG)
+function girarRuleta(c,h,st){ const k=slotOf(mi), id=ASIG[k], ya=ASIG.slice(0,k), todos=[...new Set(ASIG)];
+  const eb=()=>el('div','eyebrow',`Parada ${mi+1} de ${CONFIG.historia.length} · ${st.nombre}`);
+  c.replaceChildren(eb(), el('h2',null,'🎡 Ruleta de juegos')); const fila=el('div','rjue'); c.append(fila);
+  const chips=todos.map(g=>{ const d=el('div','rj'+(ya.includes(g)&&g!==id?' ya':'')); d.append(el('span','ri',GAMES[g].icono), el('span','rn',GAMES[g].corto||GAMES[g].nombre)); fila.append(d); return [g,d]; });
+  const libres=chips.filter(([g])=>g===id||!ya.includes(g)), n=libres.length, tgt=libres.findIndex(([g])=>g===id), total=(n>1? 2*n : 0)+tgt+1; let i=0;
+  (function paso(){ libres.forEach(([,d])=>d.classList.remove('on')); libres[i%n][1].classList.add('on'); beep(480+(i%2)*160,.04,'square',.03); i++;
+    if(i<total) setTimeout(paso,60+(i/total)**2*300); else setTimeout(revelar,500); })();
+  function revelar(){ const G=GAMES[id]; good(); c.replaceChildren(eb(), el('div','gicon',G.icono), el('h2',null,'¡Te tocó: '+G.nombre+'!'), talk(h.habla, CONFIG.ruleta.pedidos[id]||'¿Me ayudás?'));
+    const b=el('button','btn primary','Ayudar'); c.append(b); b.onclick=()=>openGame(c,h,st,id); } }
 function resumenDia(quien,cierre){ const R=CONFIG.resumen, w=el('div','talk resu'), tx=el('div','tx'); tx.append(el('b',null,quien), el('span',null,R.intro));
   const lvl=v=> v>=80? 'bien' : v>=50? 'medio' : 'mal';
-  for(const k of ['insumos','presion','siglas']){ const v=results[k]||0; tx.append(el('span','li',R[k].icono+' '+R[k][results[k+'_nivel']||lvl(v)])); }
+  ASIG.forEach((g,k)=>{ const h=CONFIG.historia[RSTOPS[k]], L=R[g]; if(!L||!h) return; const v=results[g]||0;
+    tx.append(el('span','li',L.icono+' '+L[results[g+'_nivel']||lvl(v)].replace('{quien}',h.resumen||h.habla))); });
   const p=results.paliativo; if(p!=null) tx.append(el('span','li',R.paliativo.icono+' '+R.paliativo[p>=100?'bien':'mal']));
   const n=crashes|0, ch=R.choques; tx.append(el('span','li',ch.icono+' '+(n===0? ch.cero : n===1? ch.uno : n<5? ch.varios : ch.muchos).replace('{n}',n)));
   tx.append(el('span','cierre',cierre)); w.append(avatar(quien),tx); return w; }
@@ -1195,14 +1361,14 @@ function incomingCall(){ paused=true; gas=brk=false; const c=$('#call-in'); c.re
 function arrive(){ arriving=true; P.v=0; gas=brk=false; beep(880,.1,'triangle'); setTimeout(()=>beep(1180,.14,'triangle'),120); setTimeout(()=>{ arriving=false; openStop(); },450); }
 
 /* ===== final ===== */
-function score(){ const got=['insumos','presion','siglas','paliativo'].reduce((a,k)=>a+(results[k]||0),0); const real=((t1||performance.now())-t0)/1000*1;
-  const choque=crashes*(CONFIG.modos.dificil.choque); const penal=(MAXP-got)*CONFIG.penalPorPunto; return {real,got,choque,penal,final:real+choque+penal}; }
+function score(){ const raw=[...ASIG,'paliativo'].reduce((a,k)=>a+(results[k]||0),0), got=Math.round(raw*MAXP/rawMax()); const real=((t1||performance.now())-t0)/1000*1;
+  const choque=crashes*(CONFIG.modos.dificil.choque); const penal=(MAXP-got)*CONFIG.penalPorPunto; return {real,got,raw,rawMax:rawMax(),choque,penal,final:real+choque+penal}; }
 function finish(){ callar(); t1=performance.now(); playing=false; paused=true; showMarks(false); chev.count=0; $('#hud').hidden=true; $('#ctl').hidden=true; $('#urg').hidden=true; $('#pax').hidden=true;
   const r=score(), ch=CONFIG.personajes[CHAR], c=$('#final-in'); c.replaceChildren();
   c.append(el('div','eyebrow','Fin del recorrido · modo '+CONFIG.modos[MODE].nombre)); const h1=el('h1'); if(RUN) h1.append('¡Gran día, ', el('em',null, RUN.nombre.split(' ')[0]), '!'); else h1.append('¡Gran ', el('em',null,'día'), '!'); c.append(h1);
   const me=el('div','me'); const cv=document.createElement('canvas'); cv.width=108; cv.height=108; drawChar(cv,ch); const t=el('div'); t.append(el('b',null, RUN&&RUN.nombre? RUN.nombre : 'Modo prueba'), el('small',null,'Recorriste toda la ciudad con el auto de Dar Salud.')); me.append(cv,t); c.append(me);
   const big=el('div','tfinal'); const bigV=el('div','v',mmssd(r.final)), bigK=el('div','k','Tu tiempo final'); big.append(bigK,bigV); c.append(big); const rs=el('p','rank-st'); c.append(rs);
-  const ul=el('ul','brk'); [['Tiempo manejando y en las paradas',mmssd(r.real)],['Choques'+(MODE==='dificil'?` (${crashes})`:''),'+'+r.choque+' s'],[`Puntos: ${r.got} de ${MAXP}`,'+'+Math.round(r.penal)+' s']].forEach(([k,v])=>{ const li=el('li'); li.append(el('span',null,k),el('span',null,v)); ul.append(li); }); c.append(ul);
+  const ul=el('ul','brk'); [['Tiempo manejando y en las paradas',mmssd(r.real)],['Choques'+(MODE==='dificil'?` (${crashes})`:''),'+'+r.choque+' s'],[`Puntos en los juegos: ${r.raw} de ${r.rawMax}`,'+'+Math.round(r.penal)+' s']].forEach(([k,v])=>{ const li=el('li'); li.append(el('span',null,k),el('span',null,v)); ul.append(li); }); c.append(ul);
   const multi= RUN&&FASE!=='fiesta';
   c.append(el('p',null, !RUN? 'Modo prueba: este tiempo no va al ranking.' : multi? `Gana el menor tiempo final. Podés reintentar las veces que quieras: en el podio ${MODE==='facil'?'Fácil':'Difícil'} queda tu mejor tiempo.` : `Gana el menor tiempo final. Tu tiempo va al podio ${MODE==='facil'?'Fácil':'Difícil'}.`));
   const mejorEl=el('p','mejor'); if(multi) c.append(mejorEl);
