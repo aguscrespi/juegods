@@ -205,6 +205,12 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 .dc.bien{color:#16a34a;border-bottom:3px solid #16a34a;min-width:.75em;text-align:center}.dc.mal{color:#dc2626;border-bottom:3px solid #dc2626;min-width:.75em;text-align:center}
 .tecl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.tk{height:56px;border:0;border-radius:14px;background:#fff;color:var(--blue);font-family:var(--mono);font-size:26px;font-weight:700;box-shadow:inset 0 -4px 0 #c8d3ea}
 .tk:active{transform:translateY(2px);box-shadow:none}.tk:last-child{grid-column:2}
+.pide{flex-direction:column;gap:0;background:#fff;color:#0b1f4d;border-radius:14px;padding:10px;font-size:20px;min-height:70px}.pide .qn{font-size:13px;color:#6b7aa6;font-weight:700}.pide b{color:#c2185b;font-size:24px}.pide small{display:block;font-size:13px;color:#dc2626}
+.maletin{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:8px 0;background:#5b3a29;border-radius:16px;padding:9px;box-shadow:inset 0 -6px 0 #43291c}
+.mt{background:#fff8ee;border:0;border-radius:12px;padding:8px 2px 6px;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#0b1f4d}
+.mt .me{font-size:30px;line-height:1}.mt .mn{font-size:10.5px;letter-spacing:-.2px;font-weight:800;line-height:1.1;text-align:center}
+.mt.ok{background:#22c55e;color:#fff}.mt.no{animation:tiembla .35s;background:#fecaca}
+@keyframes tiembla{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
 .mapq{flex-direction:column;gap:2px;font-size:19px;min-height:84px;background:rgba(255,255,255,.08);border-radius:14px;padding:8px 10px}
 .mapq .mi{font-size:26px}.mapq b{color:var(--gold);font-size:24px}.mapq .sub{display:block;font-size:15px;font-weight:600;opacity:.85}
 .mapa svg{display:block;width:100%;height:auto;max-height:54vh;margin:4px auto 0;border-radius:14px;touch-action:manipulation;-webkit-user-select:none;user-select:none;background:#bfe3f5}
@@ -306,7 +312,7 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
     </div>
     <div class="row"><button class="btn primary" id="go" disabled>Elegí cómo manejar</button></div>
     <p class="err" id="s-err" role="alert"></p>
-    <div class="tests" id="s-tests"><button data-g="mapa">🧪 Mapa</button><button data-g="preguntados">🧪 Preguntados</button><button data-g="siglas">🧪 Siglas</button><button data-g="dato">🧪 Dato</button><button data-g="cargar">🧪 Cargá</button><button data-k="4">🧪 Viaje urgente</button></div>
+    <div class="tests" id="s-tests"><button data-g="mapa">🧪 Mapa</button><button data-g="preguntados">🧪 Preguntados</button><button data-g="siglas">🧪 Siglas</button><button data-g="dato">🧪 Dato</button><button data-g="cargar">🧪 Cargá</button><button data-k="4">🧪 Viaje urgente</button><button data-k="5">🧪 Maletín</button></div>
   </div>
 </div>
 
@@ -387,7 +393,10 @@ const CONFIG={
       texto:'¡Hola! Ya bajamos con Jorge. Antes de salir, ¿nos ayudás con algo rapidito? Girá la ruleta.',
       gracias:'¡Listo! Subimos con Jorge: hay que llegar rápido a lo del paciente.', graciasBajo:'¡Listo! Subimos con Jorge: hay que llegar rápido a lo del paciente.' },
     { parada:'paliativo', mision:'Llevalos a lo del paciente', habla:'Romina',
-      texto:'Llegamos justo, gracias.', tarde:'Ya llegamos. Gracias por traernos.' },
+      texto:'Llegamos justo, gracias.', tarde:'Ya llegamos. Gracias por traernos.',
+      // juego fijo (sin ruleta): el paciente no aparece y no hay chistes
+      juego:{ id:'maletin' }, pedido:'Mientras Jorge lo atiende, ¿me vas pasando lo que te pida del maletín?',
+      gracias:'Gracias por la ayuda. Ya quedó cómodo y tranquilo.', graciasBajo:'Gracias igual. Ya quedó cómodo y tranquilo.' },
     { parada:'sede', mision:'Volvé a la sede: Graciela te quiere ver', habla:'Graciela',
       texto:'¡Gracias por tu gran día! Estamos en casa con vos. 💙', fin:true }
   ],
@@ -419,6 +428,7 @@ const CONFIG={
     siglas:{ icono:'🏥', bien:'{quien} no sabe cómo agradecerte lo de las obras sociales.', medio:'{quien} dice que con las siglas le diste una buena mano.', mal:'{quien} dice que la próxima repasan juntos las siglas.' },
     dato:{ icono:'🧾', bien:'{quien} dice que te sabés los datos de la empresa de memoria.', medio:'{quien} dice que con los datos de la empresa casi, casi.', mal:'{quien} dice que hay que repasar los datos de la empresa.' },
     cargar:{ icono:'📦', bien:'{quien} dice que separaste el pedido perfecto.', medio:'{quien} dice que separaste casi todo el pedido.', mal:'{quien} dice que el pedido lo terminó de separar después.' },
+    maletin:{ icono:'🧰', bien:'{quien} dice que le pasaste todo al toque.', medio:'{quien} dice que con el maletín la ayudaste bien.', mal:'{quien} dice que en el maletín te costó encontrar las cosas.' },
     presion:{ icono:'🩺', bien:'{quien} dice que le tomaste la presión como un profesional.', medio:'{quien} dice que la presión se la tomaste, aunque le costó un poquito.', mal:'{quien} dice que la próxima le tomes la presión con más cuidado.' },
     paliativo:{ icono:'🚑', bien:'Llegaste a tiempo con Romina y Jorge a lo del paciente. Eso es lo más importante.', mal:'A lo del paciente llegaste un poco tarde, pero llegaste, y Romina y Jorge pudieron atenderlo.' },
     choques:{ icono:'🚐', cero:'Y la camioneta volvió impecable, sin un rayón. 👏', uno:'Eso sí: la camioneta volvió con un choque. Nada grave, la mandamos a lavar. 😅', varios:'Eso sí: ¡la camioneta volvió con {n} choques! Mañana la llevamos al chapista. 😅', muchos:'¡{n} choques! La camioneta parece salida de una película de acción. La próxima, más despacito. 🙈' }
@@ -479,6 +489,10 @@ const CONFIG={
       { q:"¿Cuál es la fecha de cumpleaños de Graciela?", opts:["12/12","23/09","1/04","28/07"], correct:0 }
     ]
     },
+    // ¡Pasame el…! (lo del paciente): lo que hay en el maletín [dibujo, nombre, artículo]. Romina pide "pedidos" cosas, con "segs" segundos cada una.
+    maletin:{ pedidos:6, segs:7,
+      cosas:[['🌡️','termómetro','el'],['🩺','estetoscopio','el'],['🧤','guantes','los'],['🩹','gasas','las'],['💉','jeringa','la'],['🧴','alcohol en gel','el'],
+             ['✂️','tijera','la'],['📋','planilla','la'],['💊','medicación','la'],['🔦','linterna','la'],['😷','barbijo','el'],['🧼','jabón','el']] },
     // Completá el dato: # = número que hay que completar; resp = esos números en orden
     datos:[
       { titulo:'Dirección de Dar Salud (sede)', icono:'🏢', mask:'La Rioja ####', resp:'2371' },
@@ -519,7 +533,8 @@ const RSTOPS=CONFIG.historia.map((h,i)=>h.ruleta?i:-1).filter(i=>i>=0), slotOf=i
 let ASIG=[], FORZAR=null;
 function nuevaAsig(from){ const base=CONFIG.ruleta.juegos.filter(g=>GAMES[g]); let pool=shuffle(base); while(pool.length<RSTOPS.length) pool=pool.concat(shuffle(base));
   pool=pool.slice(0,RSTOPS.length); if(FORZAR&&GAMES[FORZAR]){ const k=Math.max(0,slotOf(from)); const j=pool.indexOf(FORZAR); if(j>=0) pool.splice(j,1); else pool.pop(); pool.splice(k,0,FORZAR); } return pool; }
-const rawMax=()=>100*(RSTOPS.length+1), penRaw=()=>CONFIG.penalPorPunto*MAXP/rawMax();   // segundos que suma cada punto que falta en un juego
+const FIJOS=CONFIG.historia.filter(h=>h.juego&&!h.ruleta).map(h=>h.juego.id), JUGADOS=()=>[...ASIG,...FIJOS];
+const rawMax=()=>100*(RSTOPS.length+FIJOS.length+1), penRaw=()=>CONFIG.penalPorPunto*MAXP/rawMax();   // segundos que suma cada punto que falta en un juego
 const segTxt=x=>(Math.round(x*10)/10).toFixed(1).replace('.',',');
 
 /* ===================== sonido ===================== */
@@ -1049,7 +1064,7 @@ async function marcarInicio(){ if(!RUN||!DB) return; const C=COLS();
   const ref=DB.collection(C.i).doc(RUN.id); try{ await ref.set({t0:SVT(),tok:RUN.tok}); }catch(e){ console.warn(e); }
   for(let k=0;k<3;k++){ try{ const s=await ref.get(); if(s.exists&&s.data().tok===RUN.tok){ const t=s.data().t0; saveRun({t0s:t.seconds,t0n:t.nanoseconds,t0ms:t.toMillis(),sinInicio:false}); return; } }catch(e){ console.warn(e); } await new Promise(r=>setTimeout(r,1500)); }
   saveRun({t0ms:Date.now(),sinInicio:true}); }
-function detalleTxt(){ const r=results; return `${ASIG.map(g=>g+' '+(r[g]||0)).join(' · ')} · urgente ${r.paliativo||0} · choques ${crashes}`; }
+function detalleTxt(){ const r=results; return `${JUGADOS().map(g=>g+' '+(r[g]||0)).join(' · ')} · urgente ${r.paliativo||0} · choques ${crashes}`; }
 async function enviarRanking(){ if(!RUN||!DB) return {ok:false,msg:'sin'}; if(RUN.sinInicio||RUN.t0s==null) return {ok:false,msg:'No se pudo registrar la hora de inicio. Mostrale esta pantalla a Agustín.'};
   const C=COLS(), got=score().got;
   const data={nombre:RUN.nombre,modo:RUN.modo,puntos:Math.round(got),choques:crashes|0,t0:new firebase.firestore.Timestamp(RUN.t0s,RUN.t0n),t1:SVT(),detalle:detalleTxt().slice(0,400),tok:RUN.tok}; if(FASE!=='fiesta') data.jid=RUN.jid;
@@ -1207,6 +1222,18 @@ const GAMES={
         function pick(k){ if(answered) return; answered=true; t.stop(); const g=k===it.correct; if(g){ ok++; pts+=(60+40*t.frac())/n; good(); } else bad();
           btns.forEach((x,kk)=>{ x.disabled=true; if(kk===it.correct) x.classList.add('good'); else if(kk===k) x.classList.add('bad'); }); i++; setTimeout(siguiente,g?750:1400); } }
       siguiente(); } },
+  maletin:{ nombre:'¡Pasame el…!', icono:'🧰', corto:'Maletín',
+    desc:'Romina te va pidiendo cosas del maletín: encontralas y tocalas rápido. Son 6 pedidos de 7 segundos y las cosas cambian de lugar cada vez. Si tocás una equivocada, resta.',
+    run(b,done){ const M=CONFIG.contenido.maletin, n=Math.min(M.pedidos||6,M.cosas.length), secs=M.segs||7, ped=shuffle(M.cosas).slice(0,n);
+      const pide=el('div','gq pide'), grid=el('div','maletin'), prog=el('div','gnote'); b.append(pide,grid,prog); let i=0, pts=0, ok=0, mal=0, t=null;
+      function siguiente(){ if(i>=n) return done(Math.max(0,pts),`${ok} de ${n} encontradas · ${mal} ${mal===1?'error':'errores'}`);
+        const P=ped[i]; let errs=0, listo=false; const lin=el('span','lin'); lin.append(`¡Pasame ${P[2]} `, el('b',null,P[1].toUpperCase()), '!'); pide.replaceChildren(el('span','qn','Romina:'), lin); prog.textContent=`Pedido ${i+1} de ${n}`;
+        grid.replaceChildren(); if(t) t.el.remove(); t=timer(b,secs,()=>{ if(listo) return; listo=true; bad(); marcar(); pide.append(el('small',null,'Ya lo encontré yo')); i++; setTimeout(siguiente,1100); }); b.insertBefore(t.el,grid);
+        const tiles=shuffle(M.cosas).map(c=>{ const x=el('button','mt'); x.append(el('span','me',c[0]), el('span','mn',c[1])); grid.append(x);
+          x.onclick=()=>{ if(listo) return; if(c===P){ listo=true; t.stop(); ok++; good(); x.classList.add('ok'); pts+=Math.max(0,(60+40*t.frac())/n-errs*4); i++; setTimeout(siguiente,550); }
+            else { errs++; mal++; bad(); vibrar(40); x.classList.remove('no'); void x.offsetWidth; x.classList.add('no'); } }; return [c,x]; });
+        function marcar(){ tiles.forEach(([c,x])=>{ x.disabled=true; if(c===P) x.classList.add('ok'); }); } }
+      siguiente(); } },
   dato:{ nombre:'Completá el dato', icono:'🧾', corto:'Completá el dato',
     desc:'Completá los datos de la empresa número por número con el teclado: direcciones y el CUIT. Si le errás a un número, lo completo yo y ese no suma. Tenés 60 segundos.',
     run(b,done){ const L=shuffle(CONFIG.contenido.datos), total=L.reduce((a,d)=>a+d.resp.length,0); let li=0, di=0, ok=0, mal=0, over=false, lock=true; const t0=performance.now();
@@ -1322,9 +1349,10 @@ let curDone=null;
 /* ===== llegar a una parada ===== */
 function openStop(){ paused=true; gas=brk=false; document.querySelectorAll('.pd').forEach(x=>x.classList.remove('down')); const h=H(), st=CONFIG.paradas[h.parada]; const c=$('#card-in'); c.replaceChildren();
   c.append(el('div','eyebrow',`Parada ${mi+1} de ${CONFIG.historia.length} · ${st.nombre}`));
-  if(h.parada==='paliativo'){ const el_=(performance.now()-urg.t0)/1000*1, late=Math.max(0,el_-urg.T); const lost=Math.min(100,Math.ceil(late*5)); results.paliativo=100-lost; urg.done=true; $('#urg').hidden=true; $('#pax').hidden=true;
+  if(h.parada==='paliativo'){ urg=urg||{t0:performance.now(),T:999,done:false}; const el_=(performance.now()-urg.t0)/1000*1, late=Math.max(0,el_-urg.T); const lost=Math.min(100,Math.ceil(late*5)); results.paliativo=100-lost; urg.done=true; $('#urg').hidden=true; $('#pax').hidden=true;
     c.append(el('h2',null, late>0? 'Llegaron' : '¡Llegaron a tiempo!'), talk(h.habla, late>0? h.tarde : h.texto));
     c.append(el('p',null, late>0? `Llegaste ${Math.ceil(late)} s tarde: perdés ${lost} puntos (+${segTxt(lost*penRaw())} s).` : 'Llegaste a tiempo: sumás los 100 puntos del viaje.'));
+    if(h.juego&&GAMES[h.juego.id]){ if(h.pedido) c.append(talk(h.habla,h.pedido)); const b=el('button','btn primary','Ayudar'); c.append(b); b.onclick=()=>openGame(c,h,st); $('#card').hidden=false; return; }
     const b=el('button','btn primary','Seguir'); c.append(b); b.onclick=()=>{ closeCard(); next(); }; $('#card').hidden=false; return; }
   c.append(el('h2',null,st.nombre), h.fin? resumenDia(h.habla,h.texto) : talk(h.habla,h.texto));
   if(h.fin){ const b=el('button','btn gold','🏁 Ver mi tiempo final'); c.append(b); b.onclick=()=>{ $('#card').hidden=true; finish(); }; $('#card').hidden=false; return; }
@@ -1346,6 +1374,7 @@ function resumenDia(quien,cierre){ const R=CONFIG.resumen, w=el('div','talk resu
   const lvl=v=> v>=80? 'bien' : v>=50? 'medio' : 'mal';
   ASIG.forEach((g,k)=>{ const h=CONFIG.historia[RSTOPS[k]], L=R[g]; if(!L||!h) return; const v=results[g]||0;
     tx.append(el('span','li',L.icono+' '+L[results[g+'_nivel']||lvl(v)].replace('{quien}',h.resumen||h.habla))); });
+  CONFIG.historia.forEach(h=>{ if(!h.juego||h.ruleta||!R[h.juego.id]||results[h.juego.id]==null) return; const L=R[h.juego.id]; tx.append(el('span','li',L.icono+' '+L[lvl(results[h.juego.id])].replace('{quien}',h.resumen||h.habla))); });
   const p=results.paliativo; if(p!=null) tx.append(el('span','li',R.paliativo.icono+' '+R.paliativo[p>=100?'bien':'mal']));
   const n=crashes|0, ch=R.choques; tx.append(el('span','li',ch.icono+' '+(n===0? ch.cero : n===1? ch.uno : n<5? ch.varios : ch.muchos).replace('{n}',n)));
   tx.append(el('span','cierre',cierre)); w.append(avatar(quien),tx); return w; }
@@ -1361,7 +1390,7 @@ function incomingCall(){ paused=true; gas=brk=false; const c=$('#call-in'); c.re
 function arrive(){ arriving=true; P.v=0; gas=brk=false; beep(880,.1,'triangle'); setTimeout(()=>beep(1180,.14,'triangle'),120); setTimeout(()=>{ arriving=false; openStop(); },450); }
 
 /* ===== final ===== */
-function score(){ const raw=[...ASIG,'paliativo'].reduce((a,k)=>a+(results[k]||0),0), got=Math.round(raw*MAXP/rawMax()); const real=((t1||performance.now())-t0)/1000*1;
+function score(){ const raw=[...JUGADOS(),'paliativo'].reduce((a,k)=>a+(results[k]||0),0), got=Math.round(raw*MAXP/rawMax()); const real=((t1||performance.now())-t0)/1000*1;
   const choque=crashes*(CONFIG.modos.dificil.choque); const penal=(MAXP-got)*CONFIG.penalPorPunto; return {real,got,raw,rawMax:rawMax(),choque,penal,final:real+choque+penal}; }
 function finish(){ callar(); t1=performance.now(); playing=false; paused=true; showMarks(false); chev.count=0; $('#hud').hidden=true; $('#ctl').hidden=true; $('#urg').hidden=true; $('#pax').hidden=true;
   const r=score(), ch=CONFIG.personajes[CHAR], c=$('#final-in'); c.replaceChildren();
