@@ -334,10 +334,10 @@ const CONFIG={
     sede:     { a:[3,3], d:0, t:.67, side:-1, nombre:'Sede Dar Salud', corto:'Sede', icono:'💙' }
   },
   plaza:[2,4],
-  personas:{ 'Toti':'#0032A1','Ova':'#7a5534','Osvaldito':'#7a5534','Doña Elsa':'#b05fc4','Sofía':'#00a896','Mesa de entradas':'#4b5563','Romina':'#d4a017','Graciela':'#8a1f3d','Énfasis':'#0f766e' },
+  personas:{ 'Toti':'#0032A1','Ova':'#7a5534','Osvaldito':'#7a5534','Doña Elsa':'#b05fc4','Sofía':'#00a896','Mesa de entradas':'#4b5563','Romina':'#d4a017','Graciela':'#8a1f3d','Énfasis':'#0056FE' },
   // {nombre} se reemplaza por el nombre del que juega (en modo prueba queda vacío)
   inicio:{ quien:'Toti', texto:'Buen día{nombre}, hoy necesitamos que nos des una mano para hacer varias cosas, ¿podrás?\nComo primer tarea, pasá por el Depósito que Ova te va a dar unos insumos para llevar a un paciente.' },
-  llamada:{ quien:'Romina', texto:'¡Hola! Te habla Romina, de Énfasis. Tenemos un paciente que nos necesita urgente. ¿Nos pasás a buscar con Jorge?' },
+  llamada:{ quien:'Romina', texto:'¡Hola! Te habla Romina Brizio, de Énfasis. Tenemos un paciente que nos necesita urgente. ¿Nos pasás a buscar con Jorge?' },
   historia:[
     { parada:'deposito', mision:'Buscá los insumos en el depósito', habla:'Ova',
       texto:'¡Hola! Ya te tengo todo listo: los insumos y el equipamiento del paciente. Vamos a cargarlo en el auto.',
@@ -354,18 +354,18 @@ const CONFIG={
       gracias:'¡Esa era! Llevásela a la obra social, porfa.', graciasBajo:'Bueno, ya la averigüé yo. Llevásela a la obra social, porfa.' },
     { parada:'obra', mision:'Llevá la facturación a la obra social', habla:'Mesa de entradas',
       texto:'Recibido, ¡muchas gracias! Ya queda presentada.', luego:'llamada' },
-    { parada:'enfasis', mision:'Buscá a Romina y Jorge Hoffmann en Énfasis', habla:'Romina',
+    { parada:'enfasis', mision:'Buscá a Romina Brizio y Jorge Hoffmann en Énfasis', habla:'Romina',
       texto:'¡Gracias por venir! Ya subimos con Jorge. Hay que llegar rápido a lo del paciente.', urgente:true },
     { parada:'paliativo', mision:'Llevalos a lo del paciente', habla:'Romina',
       texto:'Llegamos justo, gracias.', tarde:'Ya llegamos. Gracias por traernos.' },
     { parada:'sede', mision:'Volvé a la sede: Graciela te quiere ver', habla:'Graciela',
       texto:'¡Gracias por tu gran día! Estamos en casa con vos. 💙', fin:true }
   ],
-  // Gritos cuando chocás en Difícil (salen en un globito y, si el celular tiene voz en español, los lee en voz alta)
+  // Gritos cuando chocás en Difícil (salen en un globito). Con voz:true el celular además los lee en voz alta (decidido 09/12: sin voz)
   reacciones:{
     otros:['¡Eh, maestro! ¿Dónde sacaste el registro?','¡Fijate por dónde vas!','¡Pero mirá lo que hiciste!','¡Ay, mi auto nuevo!','¡Uy, la chapa!','¡Con la camioneta de Dar Salud, encima!','¡Te voy a acusar con Graciela!','¡Así no se llega a domicilio!','¡Más despacio, que no sos una ambulancia!','¡Epa, epa, epa!'],
     pasajeros:['¡Cuidado!','¡Ay, ay, ay!','¡Agarrate, Jorge!','¡Tranqui, que llegamos!'],
-    voz:true
+    voz:false
   },
   // Lo que dice Graciela al final, según cómo te fue (bien: 80 puntos o más; medio: 50 a 79; mal: menos de 50)
   resumen:{
@@ -395,7 +395,7 @@ const MAXP=400; // 3 juegos + viaje urgente, 100 cada uno
 /* ===================== sonido ===================== */
 let actx=null, MUTE=false;
 function ensureAudio(){ try{ if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume(); }catch(e){}
-  if(!vozOk&&HAYVOZ){ vozOk=true; try{ const u=new SpeechSynthesisUtterance(' '); u.volume=0; speechSynthesis.speak(u); }catch(e){} } }
+  if(!vozOk&&HAYVOZ&&CONFIG.reacciones.voz){ vozOk=true; try{ const u=new SpeechSynthesisUtterance(' '); u.volume=0; speechSynthesis.speak(u); }catch(e){} } }
 function beep(f=660,d=.12,type='sine',vol=.07){ if(MUTE||!actx) return; try{ const o=actx.createOscillator(), g=actx.createGain(); o.type=type; o.frequency.value=f; g.gain.value=vol; g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime+d); }catch(e){} }
 /* sonidos de la camioneta y vibración */
 function vibrar(p){ try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){} }
@@ -710,11 +710,11 @@ function casaEspecial(st,stone,wall,roof){ const fr=frameFor(st), x0=fr.ax(st.t)
   tree(x0+7.2,10,1,fr.F); }
 casaEspecial(CONFIG.paradas.elsa,true,'#ffffff','#b5562f');
 casaEspecial(CONFIG.paradas.paliativo,false,'#f1ece2','#5a5e66');
-function oficina(st,style,tint,band,w,h,texto,sub,bg,fg){ const fr=frameFor(st), x0=fr.ax(st.t);
+function oficina(st,style,tint,band,w,h,texto,sub,bg,fg,acc,fgSub){ const fr=frameFor(st), x0=fr.ax(st.t);
   bigBuilding(fr,w,h,12,style,tint,band); door(fr.G,3.2,2.7,x0,7.66,0x22324f);
-  sign(fr.G,canvasTex(512,80,(g,W,H)=>{ g.fillStyle=bg; g.fillRect(0,0,W,H); txt(g,texto,W/2,32,FONT(900,32),fg); txt(g,sub,W/2,62,FONT(600,18),fg); },true),8,1.25,x0,3.45,7.64); }
+  sign(fr.G,canvasTex(512,80,(g,W,H)=>{ g.fillStyle=bg; g.fillRect(0,0,W,H); if(acc){ g.fillStyle=acc; g.fillRect(0,H-7,W,7); } txt(g,texto,W/2,32,FONT(900,acc?38:32),fg); txt(g,sub,W/2,62,FONT(600,18),fgSub||fg); },true),8,1.25,x0,3.45,7.64); }
 oficina(CONFIG.paradas.obra,'classic','#e6ecf2','#4b5d73',18,13.2,'✚ OBRA SOCIAL','Mesa de entradas','#ffffff','#1f3a68');
-oficina(CONFIG.paradas.enfasis,'glass','#f2f4f1','#0f766e',20,10,'Énfasis','Servicios de Salud','#0f766e','#ffffff');
+oficina(CONFIG.paradas.enfasis,'glass','#f2f4f1','#0056FE',20,10,'énfasis','Servicios de Salud','#ffffff','#0056FE','#00ED85','#18214d');
 
 { const L=(map,cast=true,recv=true)=>new THREE.MeshLambertMaterial(Object.assign({vertexColors:true},map?{map}:{}));
   scene.add(MGS.res.mesh(L(texRes))); scene.add(MGS.glass.mesh(new THREE.MeshPhongMaterial({vertexColors:true,map:texGlass,shininess:60,specular:LIN(0x6f8296)})));
