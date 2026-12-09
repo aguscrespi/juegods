@@ -473,12 +473,12 @@ const CONFIG={
         ["Tranquilo, que yo te tapo el culo con ramas.", "Guille Méndez"],
         ["La vida es fútbol.", "Matías Crespi"]
       ],
-      // Dar Salud: las preguntas de la empresa del juego de la oficina
+      // Dar Salud: preguntas de la empresa. Si una trae más de 4 opciones, salen la correcta y 3 al azar.
       empresa:[   // la correcta es la de 'correct'; "Todas son correctas" queda siempre última
       { q:"¿Cuál es el lema de Dar Salud?", opts:["Estamos en casa con vos","Tu salud, nuestra meta","Cuidamos lo que más querés","Siempre cerca tuyo"], correct:0 },
       { q:"¿A qué se dedica Dar Salud?", opts:["Internación domiciliaria","Venta de medicamentos","Es una obra social","Clínica de día"], correct:0 },
       { q:"¿Quién es el contador de la empresa?", opts:["Pablo Rosende","Gabriel García Loredo","Charly Villarreal","Toti Gomez"], correct:0 },
-      { q:"¿Quién es el gerente administrativo?", opts:["Gabriel García Loredo","Pablo Rosende","Silvina Fredez","Charly Villarreal"], correct:0 },
+      { q:"Laura Serrano Clavero, ¿en qué puesto está?", opts:["RRHH","Liquidaciones","Depósito","Énfasis","Contable","Auditoría Médica","Prestaciones"], correct:0 },
       { q:"¿Quién es la tesorera?", opts:["Silvina Fredez","Laura","Luli Passaretti","Sandra Di Nucci"], correct:0 },
       { q:"¿Cuál es el interno de Graciela?", opts:["120","102","210","112"], correct:0 },
       { q:"¿Qué significa la sigla PAMI?", opts:["Programa de Atención Médica Integral","Plan de Asistencia Médica Integral","Programa Argentino de Medicina Integral","Plan de Atención a Mayores Integrado"], correct:0 },
@@ -1210,7 +1210,7 @@ const GAMES={
       const cats=shuffle(Array.from({length:n},(_,k)=> k%2? 'empresa' : 'quien')), emp=shuffle(PC.empresa), frs=shuffle(PC.quienDijo), nombres=[...new Set(PC.quienDijo.map(x=>x[1]))], usados=new Set();
       const pill=el('div','pcat'), area=el('div'), prog=el('div','gnote'); b.append(pill,area,prog); let i=0, ei=0, pts=0, ok=0;
       const nomCat={quien:'💬 ¿Quién lo dijo?', empresa:'🏢 Dar Salud'};
-      function item(cat){ if(cat==='empresa'&&ei<emp.length){ const e=emp[ei++]; const todas=e.opts.findIndex(o=>/todas son correctas/i.test(o)); const idx=shuffle(e.opts.map((_,k)=>k).filter(k=>k!==todas)); if(todas>=0) idx.push(todas); return {cat:'empresa', q:e.q, opts:idx.map(k=>e.opts[k]), correct:idx.indexOf(e.correct)}; }
+      function item(cat){ if(cat==='empresa'&&ei<emp.length){ const e=emp[ei++]; const todas=e.opts.findIndex(o=>/todas son correctas/i.test(o)); let idx=e.opts.map((_,k)=>k).filter(k=>k!==todas&&k!==e.correct); idx=shuffle(idx).slice(0,(todas>=0&&e.correct!==todas)?2:3); if(e.correct!==todas) idx.push(e.correct); idx=shuffle(idx); if(todas>=0) idx.push(todas); return {cat:'empresa', q:e.q, opts:idx.map(k=>e.opts[k]), correct:idx.indexOf(e.correct)}; }
         const f=frs.find(x=>!usados.has(x[1]))||frs[0]; usados.add(f[1]); const opts=shuffle([f[1],...shuffle(nombres.filter(x=>x!==f[1])).slice(0,3)]); return {cat:'quien', q:'«'+f[0]+'»', opts, correct:opts.indexOf(f[1])}; }
       function siguiente(){ if(i>=n) return done(pts,`${ok} de ${n} bien`); const it=item(cats[i]); prog.textContent=`Pregunta ${i+1} de ${n}`; area.replaceChildren();
         // ruleta de categorías: alterna y frena en la que toca
