@@ -210,6 +210,7 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 .pump{width:100%;height:84px;border:0;border-radius:18px;background:#e5484d;color:#fff;font-weight:900;font-size:18px;box-shadow:inset 0 -6px 0 #a3262b;margin-top:6px}
 .pump.down{transform:translateY(3px);box-shadow:none}.pump:disabled{opacity:.4}
 .gstep{font-weight:800;font-size:17px;text-align:center;margin:4px 0;color:#fff;text-wrap:balance}
+.gstep .lect{display:block;font-size:19px;font-weight:900;color:var(--gold);margin-top:4px;font-family:var(--mono)}
 .gstep small{display:block;font-weight:600;font-size:13px;color:var(--muted);margin-top:2px}
 .inp{width:100%;background:var(--night);border:1px solid var(--line);border-radius:12px;color:#fff;font-size:18px;padding:13px 14px;font-family:var(--display);-webkit-user-select:text;user-select:text}
 .inp.pin{font-family:var(--mono);letter-spacing:.3em;text-align:center;font-size:22px;margin-top:8px}
@@ -224,6 +225,8 @@ body.hard #ctl-msg{position:absolute;left:12px;bottom:calc(env(safe-area-inset-b
 .err:empty{display:none}
 .resume{background:rgba(254,195,41,.12);border:1.5px solid var(--gold);border-radius:14px;padding:12px;margin:8px 0}
 .resume p{color:#fff!important;margin:0!important}
+.mejor{text-align:center;font-weight:800;color:var(--gold);margin:4px 0 8px}
+#final-in .btn+.btn{margin-top:8px}
 .rank-st{text-align:center;font-family:var(--mono);font-size:13px;color:var(--mint);min-height:18px;margin:6px 0}
 .rank-st.bad{color:#ffb3c2;cursor:pointer;text-decoration:underline}
 .tests{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:12px}
@@ -901,23 +904,32 @@ let msgT=0; function banner(quien,texto,ms=7500){ const m=$('#msg'); m.replaceCh
 /* ===================== Firebase: lista con DNI, una partida por persona, ranking ===================== */
 const DB=(()=>{ try{ if(!window.firebase||!window.firebaseConfig||String(window.firebaseConfig.projectId||'').includes('PEGAR')) return null; firebase.initializeApp(window.firebaseConfig); return firebase.firestore(); }catch(e){ console.warn('Sin Firebase',e); return null; } })();
 let FASE=DB?'cargando':'prueba', LISTA=[], ME=null, RUN=null, RESUME=null;
+// Fiesta con reintentos: en Firebase la etapa sigue en 'beta' (partidas libres) y config/estado.libre=true cambia los textos.
+// config/estado.cierre (fecha y hora): después de esa hora no se puede arrancar y el ranking no cuenta partidas que arrancaron tarde.
+let LIBRE=false, CIERRE=null, CERRADO=false, PIN='';
+const FTAG=()=> FASE+(LIBRE?'-libre':'');
+const cerrado=()=> CERRADO || (CIERRE!=null && Date.now()>CIERRE);
+const horaTxt=ms=>{ const d=new Date(ms); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+function leerEstadoDoc(e){ const d=e&&e.exists? e.data() : {}; LIBRE= d.libre===true && d.fase!=='fiesta'; CIERRE= d.cierre&&d.cierre.toMillis? d.cierre.toMillis() : null; CERRADO= d.cerrado===true; }
+async function refrescarEstado(){ if(!DB) return; try{ leerEstadoDoc(await DB.doc('config/estado').get()); }catch(e){ console.warn(e); } }
 const SKEY='dsc-calle-v2';
 const COLS=()=> FASE==='fiesta'? {c:'carreras_calle',i:'inicios_calle',r:'ranking_calle'} : {c:'carreras_calle_beta',i:'inicios_calle_beta',r:'ranking_calle_beta'};
 const SVT=()=>firebase.firestore.FieldValue.serverTimestamp();
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
 function tokNew(){ const a=new Uint8Array(16); try{ crypto.getRandomValues(a); }catch(e){ for(let i=0;i<16;i++) a[i]=Math.random()*256|0; } return [...a].map(x=>x.toString(16).padStart(2,'0')).join(''); }
-function saveRun(extra){ if(!RUN) return; Object.assign(RUN,extra||{},{fase:FASE}); try{ localStorage.setItem(SKEY,JSON.stringify(RUN)); }catch(e){} }
+function saveRun(extra){ if(!RUN) return; Object.assign(RUN,extra||{},{fase:FTAG()}); try{ localStorage.setItem(SKEY,JSON.stringify(RUN)); }catch(e){} }
 function loadRun(){ try{ return JSON.parse(localStorage.getItem(SKEY)||'null'); }catch(e){ return null; } }
 function clearRun(){ try{ localStorage.removeItem(SKEY); }catch(e){} }
 async function initOnline(){ if(DB){ try{ const [e,l]=await Promise.all([DB.doc('config/estado').get(),DB.doc('config/lista').get()]);
-      LISTA=(l.exists&&Array.isArray(l.data().lista))? l.data().lista : []; FASE= !e.exists||!LISTA.length? 'sinlista' : e.data().fase==='fiesta'? 'fiesta' : 'beta'; }
+      LISTA=(l.exists&&Array.isArray(l.data().lista))? l.data().lista : []; FASE= !e.exists||!LISTA.length? 'sinlista' : e.data().fase==='fiesta'? 'fiesta' : 'beta'; leerEstadoDoc(e); }
     catch(err){ console.warn(err); FASE='prueba'; } }
   setupStart(); }
 function setupStart(){ const on=FASE==='beta'||FASE==='fiesta';
-  $('#s-fase').textContent= FASE==='fiesta'? 'Fiesta de fin de año' : FASE==='beta'? 'Beta: probá la competencia' : FASE==='sinlista'? 'Modo prueba · falta cargar la lista de jugadores en Firebase' : 'Modo prueba · sin ranking';
+  $('#s-fase').textContent= FASE==='fiesta'? 'Fiesta de fin de año' : FASE==='beta'&&LIBRE? 'Fiesta de fin de año · jugá las veces que quieras: queda tu mejor tiempo' : FASE==='beta'? 'Beta: probá la competencia' : FASE==='sinlista'? 'Modo prueba · falta cargar la lista de jugadores en Firebase' : 'Modo prueba · sin ranking';
+  if(on&&(CIERRE!=null||CERRADO)) $('#s-fase').textContent+= cerrado()? ' · el juego ya cerró' : ` · se puede jugar hasta las ${horaTxt(CIERRE)}`;
   $('#s-who').hidden=!on; $('#l-mode').textContent=(on?'2':'1')+' · Elegí cómo manejar';
-  $('#s-tests').hidden=FASE==='fiesta';
-  const sv=loadRun(); if(on&&sv&&sv.fase===FASE&&!sv.done&&Date.now()-(sv.t0ms||sv.creado||0)<3*3600e3){ RESUME=sv; $('#s-resume').hidden=false; const L=CONFIG.historia.length;
+  $('#s-tests').hidden=FASE==='fiesta'||LIBRE;
+  const sv=loadRun(); if(on&&sv&&sv.fase===FTAG()&&!sv.done&&Date.now()-(sv.t0ms||sv.creado||0)<3*3600e3){ RESUME=sv; $('#s-resume').hidden=false; const L=CONFIG.historia.length;
     $('#s-resume-t').textContent= !sv.t0ms? `Hola, ${sv.nombre}. Ya validaste tu partida y todavía no arrancaste. Tocá para seguir.` : sv.mi>=L? `Hola, ${sv.nombre}. Terminaste el recorrido pero falta mandar tu tiempo al ranking.` : `Hola, ${sv.nombre}. Tenés una partida a medias: vas por la parada ${sv.mi+1} de ${L}. El reloj siguió corriendo.`; }
   readyStart(); }
 function pinVal(){ return ($('#s-pin').value||'').replace(/\D/g,'').slice(0,12); }
@@ -927,10 +939,10 @@ $('#s-q').addEventListener('input',()=>{ const q=norm($('#s-q').value), R=$('#s-
   if(!R.children.length) R.append(el('p','priv','No aparece ese nombre. Probá con tu apodo o tu apellido.')); });
 $('#s-sel-x').onclick=()=>{ ME=null; $('#s-sel').hidden=true; $('#s-q').hidden=false; $('#s-q').value=''; $('#s-pin').hidden=true; $('#s-pin').value=''; readyStart(); try{ $('#s-q').focus(); }catch(e){} };
 $('#s-pin').addEventListener('input',()=>{ $('#s-pin').value=pinVal(); $('#s-err').textContent=''; readyStart(); });
-async function crearCarrera(){ const tok=tokNew(), C=COLS(), pin=pinVal();
+async function crearCarrera(pinDado){ const tok=tokNew(), C=COLS(), pin=pinDado||pinVal();
   try{ if(FASE==='fiesta'){ await DB.collection(C.c).doc(ME.id).set({pin,t0:SVT(),tok,modo:MODE}); RUN={id:ME.id}; }
     else { const ref=DB.collection(C.c).doc(); await ref.set({jid:ME.id,pin,t0:SVT(),tok,modo:MODE}); RUN={id:ref.id}; }
-    Object.assign(RUN,{jid:ME.id,nombre:ME.nombre,codigo:ME.codigo||'',tok,modo:MODE,char:CHAR,mi:0,results:{},crashes:0,creado:Date.now()}); saveRun(); return {ok:true}; }
+    Object.assign(RUN,{jid:ME.id,nombre:ME.nombre,codigo:ME.codigo||'',tok,modo:MODE,char:CHAR,mi:0,results:{},crashes:0,creado:Date.now()}); PIN=pin; saveRun(); return {ok:true}; }
   catch(e){ console.warn(e); let msg='Los 4 números no coinciden con tu nombre. Revisalos y probá de nuevo.';
     if(e&&e.code==='unavailable') msg='No hay conexión. Revisá internet y probá de nuevo.';
     else if(FASE==='fiesta'){ try{ const s=await DB.collection(C.i).doc(ME.id).get(); if(s.exists) msg='Ya usaste tu partida oficial. Si es un error, avisale a Agustín.'; }catch(_){} }
@@ -957,9 +969,10 @@ function drawChar(c,ch){ const g=c.getContext('2d'), w=c.width, h=c.height; g.cl
 /* ===== pantalla de inicio ===== */
 CHAR=0;   // ya no se elige personaje: cada uno juega con su nombre
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{ MODE=b.dataset.mode; document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('sel',x===b)); readyStart(); });
-function readyStart(){ const on=FASE==='beta'||FASE==='fiesta', who= !on || (ME&&pinVal().length>=4); const ok=who&&MODE; $('#go').disabled=!ok||FASE==='cargando';
-  $('#go').textContent= FASE==='cargando'? 'Cargando…' : ok? '¡Arrancar!' : on&&!ME? 'Buscá tu nombre' : on&&pinVal().length<4? 'Poné los 4 números del DNI' : 'Elegí cómo manejar'; }
-$('#go').onclick=async()=>{ ensureAudio(); if(FASE==='beta'||FASE==='fiesta'){ const g=$('#go'); g.disabled=true; g.textContent='Validando…'; const r=await crearCarrera(); if(!r.ok){ $('#s-err').textContent=r.msg; readyStart(); try{ $('#s-err').scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} return; } } else RUN=null; startGame(0); };
+function readyStart(){ const on=FASE==='beta'||FASE==='fiesta', who= !on || (ME&&pinVal().length>=4); const ok=who&&MODE; $('#go').disabled=!ok||FASE==='cargando'||(on&&cerrado());
+  $('#go').textContent= FASE==='cargando'? 'Cargando…' : on&&cerrado()? 'El juego ya cerró' : ok? '¡Arrancar!' : on&&!ME? 'Buscá tu nombre' : on&&pinVal().length<4? 'Poné los 4 números del DNI' : 'Elegí cómo manejar'; }
+const MSG_CERRADO=()=>`El juego ${CIERRE!=null? 'cerró a las '+horaTxt(CIERRE) : 'ya cerró'}. ¡Gracias por jugar! Mirá el ranking en la pantalla.`;
+$('#go').onclick=async()=>{ ensureAudio(); if(FASE==='beta'||FASE==='fiesta'){ const g=$('#go'); g.disabled=true; g.textContent='Validando…'; await refrescarEstado(); if(cerrado()){ $('#s-err').textContent=MSG_CERRADO(); setupStart(); return; } const r=await crearCarrera(); if(!r.ok){ $('#s-err').textContent=r.msg; readyStart(); try{ $('#s-err').scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} return; } } else RUN=null; startGame(0); };
 $('#s-resume-go').onclick=()=>{ ensureAudio(); const sv=RESUME; RUN=sv; ME={id:sv.jid,nombre:sv.nombre,codigo:sv.codigo}; MODE=sv.modo; CHAR=sv.char??0;
   if(!sv.t0ms) return startGame(0); if(sv.mi>=CONFIG.historia.length){ results=Object.assign({},sv.results||{}); crashes=sv.crashes|0; t0=performance.now()-Math.max(0,Date.now()-sv.t0ms); $('#start').hidden=true; return finish(); } startGame(sv.mi,false,sv); };
 document.querySelectorAll('.tests button').forEach(b=>b.onclick=()=>{ if(CHAR==null) CHAR=0; if(!MODE) MODE='facil'; RUN=null; ensureAudio(); startGame(+b.dataset.k,true); });
@@ -1058,18 +1071,19 @@ const GAMES={
         setTimeout(()=>done(100,`${n-errores} de ${n} bien de una · ${errores} ${errores===1?'error':'errores'} · ${Math.round(segs)} s`,{nivel,segs}),300); }
       siguiente(); } },
   presion:{ nombre:'Tomale la presión', icono:'🩺',
-    desc:'Son 3 pasos: 1) tocá dónde va el manguito; 2) apretá la pera varias veces para inflar hasta la zona verde, sin pasarte; 3) mirá la aguja cuando se desinfla y elegí cuánto le dio.',
+    desc:'Son 3 pasos: 1) tocá dónde va el manguito; 2) apretá la pera varias veces para inflar hasta la zona verde, sin pasarte; 3) cuando se desinfla, te marco dónde empieza y dónde deja de latir: elegí cuánto le dio.',
     run(b,done){
       const W=340,H=300, dpr=Math.min(2,window.devicePixelRatio||1); const cv=document.createElement('canvas'); cv.className='tensio'; cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.scale(dpr,dpr);
       const step=el('div','gstep'); const ctrl=el('div'); b.append(step,cv,ctrl);
       const VALS=[[12,8],[13,8],[11,7],[14,9],[12,7],[13,9]]; const real=VALS[rnd(0,VALS.length-1)]; const SYS=real[0]*10, DIA=real[1]*10;
       const SH={x:96,y:176}, EL={x:188,y:194}, WR={x:266,y:204}, HD={x:298,y:206}, GX=262, GY=78, GR=60;
-      let fase=1, cuff=false, pr=0, ouches=0, p1=0, p2=0, p3=0, tries=0, ouchT=-9999, over=false, holding=false, lock=0, pend=0, lastTap=0, hint=false, last=performance.now(), beatT=0, alive=true, t2=null, t3=null;
+      let fase=1, cuff=false, pr=0, ouches=0, p1=0, p2=0, p3=0, tries=0, ouchT=-9999, over=false, holding=false, lock=0, pend=0, lastTap=0, hint=false, last=performance.now(), beatT=0, alive=true, t2=null, t3=null, mx=null, mn=null;
       const lerp=(a,c,t)=>({x:a.x+(c.x-a.x)*t, y:a.y+(c.y-a.y)*t});
       const rr=(x,y,w,h,r)=>{ g.beginPath(); if(g.roundRect) g.roundRect(x,y,w,h,r); else g.rect(x,y,w,h); g.fill(); };
       const limb=(a,c,w,col)=>{ g.strokeStyle=col; g.lineWidth=w; g.lineCap='round'; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(c.x,c.y); g.stroke(); };
       const ang=p=>(135+clamp(p,0,300)*.9)*Math.PI/180;
-      function setStep(n,t,sub){ step.replaceChildren(document.createTextNode(`${n} de 3 · ${t}`)); if(sub) step.append(el('small',null,sub)); }
+      function setStep(n,t,sub,lect){ step.replaceChildren(document.createTextNode(`${n} de 3 · ${t}`)); if(sub) step.append(el('small',null,sub)); if(lect) step.append(el('span','lect',lect)); }
+      const lectTxt=()=>`❤️ Máxima: ${mx??'…'}   ·   Mínima: ${mn??'…'}`;
       function draw(now){ g.clearRect(0,0,W,H); g.fillStyle='#fdf6ec'; g.fillRect(0,0,W,H); g.fillStyle='#efdcc0'; g.fillRect(0,232,W,68); g.fillStyle='#e2cba7'; g.fillRect(0,228,W,6);
         g.fillStyle='#f3e7d3'; g.fillRect(150,18,58,46); g.fillStyle='#bfe0f2'; g.fillRect(154,22,50,38);
         g.fillStyle='#b07a4a'; rr(16,112,72,150,14); g.fillStyle='#e58fb4'; rr(40,150,92,100,26);
@@ -1085,6 +1099,8 @@ const GAMES={
         g.lineWidth=9; g.strokeStyle='#36c276'; g.beginPath(); g.arc(GX,GY,GR-6,ang(160),ang(200)); g.stroke(); g.strokeStyle='#e5484d'; g.beginPath(); g.arc(GX,GY,GR-6,ang(220),ang(300)); g.stroke();
         g.strokeStyle='#1b2633'; g.fillStyle='#1b2633'; g.font='600 9px "IBM Plex Mono", monospace'; g.textAlign='center'; g.textBaseline='middle';
         for(let p=0;p<=300;p+=10){ const a=ang(p), big=p%40===0, r1=GR-(big?13:10); g.lineWidth=big?2:1; g.beginPath(); g.moveTo(GX+Math.cos(a)*r1,GY+Math.sin(a)*r1); g.lineTo(GX+Math.cos(a)*(GR-2),GY+Math.sin(a)*(GR-2)); g.stroke(); if(big) g.fillText(String(p),GX+Math.cos(a)*(GR-22),GY+Math.sin(a)*(GR-22)); }
+        const mark=(p,col)=>{ const a=ang(p); g.strokeStyle=col; g.lineWidth=5; g.lineCap='round'; g.beginPath(); g.moveTo(GX+Math.cos(a)*(GR-17),GY+Math.sin(a)*(GR-17)); g.lineTo(GX+Math.cos(a)*(GR+5),GY+Math.sin(a)*(GR+5)); g.stroke(); g.lineCap='butt'; };
+        if(mx!=null) mark(mx,'#e5484d'); if(mn!=null) mark(mn,'#2b5fcf');
         const beating= fase===3 && pr<=SYS && pr>=DIA; const wob= beating? Math.max(0,Math.sin(now/1000*Math.PI*2*1.15))**3*7 : 0; const na=ang(pr+wob);
         g.strokeStyle='#d7263d'; g.lineWidth=2.5; g.beginPath(); g.moveTo(GX,GY); g.lineTo(GX+Math.cos(na)*(GR-6),GY+Math.sin(na)*(GR-6)); g.stroke(); g.fillStyle='#1b2633'; g.beginPath(); g.arc(GX,GY,5,0,7); g.fill();
         g.fillStyle='#0032A1'; rr(GX-34,GY+GR+12,68,26,8); g.fillStyle='#fff'; g.font='600 16px "IBM Plex Mono", monospace'; g.fillText(String(Math.round(pr)),GX,GY+GR+26);
@@ -1097,7 +1113,11 @@ const GAMES={
           else if(lastTap&&pend<=0&&idle>1.1){ if(pr>=160&&pr<=200){ good(); fin2(); }
             else if(!hint&&pr<160&&idle>2.2){ hint=true; setStep(2,'Todavía falta','Seguí apretando la pera hasta la zona verde'); }
             else if(!hint&&pr>200){ hint=true; setStep(2,'Te pasaste un poquito','Esperá que la aguja baje al verde'); } } }
-        if(fase===3){ pr=Math.max(30,pr-15*dt); const beating=pr<=SYS&&pr>=DIA; if(beating&&now-beatT>860){ beatT=now; beep(520,.05,'sine',.05); } if(pr<=31&&!t3) ask(); }
+        if(fase===3){ pr=Math.max(30,pr-12*dt); const beating=pr<=SYS&&pr>=DIA;
+          if(beating&&mx==null){ mx=SYS; setStep(3,'¡Empezó a latir! Esa es la máxima','Ahora mirá cuándo deja de latir',lectTxt()); }
+          if(pr<DIA&&mx!=null&&mn==null){ mn=DIA; setStep(3,'Dejó de latir: esa es la mínima','',lectTxt()); }
+          if(beating&&now-beatT>860){ beatT=now; beep(520,.05,'sine',.05); }
+          if(!t3&&((mn!=null&&pr<DIA-12)||pr<=31)) ask(); }
         draw(now); requestAnimationFrame(loop); }
       requestAnimationFrame(loop);
       // paso 1: dónde va el manguito
@@ -1116,8 +1136,12 @@ const GAMES={
       function fin2(){ p2=Math.max(0,40-ouches*15); fase=0; t2&&t2.stop(); pump.disabled=true; setStep(2, ouches? '¡Te pasaste y le apretó! Lo aflojo un poco' : '¡Justo en el verde!','Ahora se desinfla solo'); setTimeout(fase3,1200); }
       function fase2(){ if(over) return; fase=2; ctrl.replaceChildren(); t2=timer(ctrl,25,()=>{ if(fase!==2) return; fase=0; holding=false; pump.disabled=true; p2=0; pr=Math.max(pr,180); setStep(2,'Se acabó el tiempo: lo inflo yo','Este paso no suma'); setTimeout(fase3,1200); }); ctrl.append(pump); pump.disabled=false;
         setStep(2,'Apretá la pera varias veces para inflar','Cada toque infla un poco. Pará cuando la aguja llegue a la zona verde (no te pases a la roja)'); }
-      function fase3(){ if(over) return; ctrl.replaceChildren(); fase=3; ruido(1.6,.035,'highpass',2600,.8); setStep(3,'Se desinfla: mirá cuándo late la aguja','El número de abajo te ayuda: anotá dónde empieza y dónde termina de latir'); }
-      function ask(){ fase=4; const opts=shuffle([real,...shuffle(VALS.filter(v=>v!==real)).slice(0,3)]); setStep(3,'¿Cuánto le dio?','Elegí la presión de Doña Elsa'); ctrl.replaceChildren();
+      function fase3(){ if(over) return; ctrl.replaceChildren(); fase=3; ruido(1.6,.035,'highpass',2600,.8); setStep(3,'Se desinfla: mirá la aguja','Cuando empiece a latir te marco la máxima, y cuando deje de latir, la mínima',lectTxt()); }
+      function ask(){ fase=4;
+        // opciones bien distintas: la máxima difiere en 3 o más de la correcta y en 2 o más entre ellas
+        const pool=[]; for(let s=8;s<=19;s++) for(let d=5;d<=12;d++){ if(s-d<3||s-d>8||Math.abs(s-real[0])<3||(s===15&&d===9)) continue; pool.push([s,d]); }
+        const dis=[]; for(const v of shuffle(pool)){ if(dis.every(o=>Math.abs(o[0]-v[0])>=2)) dis.push(v); if(dis.length===3) break; }
+        const opts=shuffle([real,...dis]); setStep(3,'¿Cuánto le dio?','Se dice máxima/mínima sin el cero: por ejemplo, 150 y 90 es 15/9',mx!=null?lectTxt():''); ctrl.replaceChildren();
         let answered=false; t3=timer(ctrl,15,()=>pick(null)); const grid=el('div','opts two'); ctrl.append(grid);
         const bt=opts.map(v=>{ const x=el('button','opt',`${v[0]}/${v[1]}`); x.style.fontSize='24px'; x.onclick=()=>pick(v); grid.append(x); return [v,x]; });
         function pick(v){ if(answered) return; answered=true; t3.stop(); const ok=v===real; p3=ok?40:0; ok?good():bad(); bt.forEach(([vv,x])=>{ x.disabled=true; if(vv===real) x.classList.add('good'); else if(vv===v) x.classList.add('bad'); });
@@ -1176,16 +1200,30 @@ function score(){ const got=['insumos','presion','siglas','paliativo'].reduce((a
 function finish(){ callar(); t1=performance.now(); playing=false; paused=true; showMarks(false); chev.count=0; $('#hud').hidden=true; $('#ctl').hidden=true; $('#urg').hidden=true; $('#pax').hidden=true;
   const r=score(), ch=CONFIG.personajes[CHAR], c=$('#final-in'); c.replaceChildren();
   c.append(el('div','eyebrow','Fin del recorrido · modo '+CONFIG.modos[MODE].nombre)); const h1=el('h1'); if(RUN) h1.append('¡Gran día, ', el('em',null, RUN.nombre.split(' ')[0]), '!'); else h1.append('¡Gran ', el('em',null,'día'), '!'); c.append(h1);
-  const me=el('div','me'); const cv=document.createElement('canvas'); cv.width=108; cv.height=108; drawChar(cv,ch); const t=el('div'); t.append(el('b',null,ch.nombre), el('small',null,'Recorriste toda la ciudad con el auto de Dar Salud.')); me.append(cv,t); c.append(me);
+  const me=el('div','me'); const cv=document.createElement('canvas'); cv.width=108; cv.height=108; drawChar(cv,ch); const t=el('div'); t.append(el('b',null, RUN&&RUN.nombre? RUN.nombre : 'Modo prueba'), el('small',null,'Recorriste toda la ciudad con el auto de Dar Salud.')); me.append(cv,t); c.append(me);
   const big=el('div','tfinal'); const bigV=el('div','v',mmssd(r.final)), bigK=el('div','k','Tu tiempo final'); big.append(bigK,bigV); c.append(big); const rs=el('p','rank-st'); c.append(rs);
   const ul=el('ul','brk'); [['Tiempo manejando y en las paradas',mmssd(r.real)],['Choques'+(MODE==='dificil'?` (${crashes})`:''),'+'+r.choque+' s'],[`Puntos: ${r.got} de ${MAXP}`,'+'+Math.round(r.penal)+' s']].forEach(([k,v])=>{ const li=el('li'); li.append(el('span',null,k),el('span',null,v)); ul.append(li); }); c.append(ul);
-  c.append(el('p',null, RUN? `Gana el menor tiempo final. Tu tiempo va al podio ${MODE==='facil'?'Fácil':'Difícil'}.` : 'Modo prueba: este tiempo no va al ranking.'));
+  const multi= RUN&&FASE!=='fiesta';
+  c.append(el('p',null, !RUN? 'Modo prueba: este tiempo no va al ranking.' : multi? `Gana el menor tiempo final. Podés reintentar las veces que quieras: en el podio ${MODE==='facil'?'Fácil':'Difícil'} queda tu mejor tiempo.` : `Gana el menor tiempo final. Tu tiempo va al podio ${MODE==='facil'?'Fácil':'Difícil'}.`));
+  const mejorEl=el('p','mejor'); if(multi) c.append(mejorEl);
+  const tardio= multi&&CIERRE!=null&&RUN.t0ms&&!RUN.sinInicio&&RUN.t0ms>CIERRE;
   if(RUN){ const send=async()=>{ rs.className='rank-st'; rs.textContent='Enviando al ranking…'; const x=await enviarRanking();
-      if(x.ok){ const fin=x.real+r.choque+r.penal; bigV.textContent=mmssd(fin); bigK.textContent='Tu tiempo final · oficial ✓'; ul.firstChild.lastChild.textContent=mmssd(x.real); rs.textContent='✓ ¡Listo! Ya estás en el ranking'; if(FASE==='fiesta') c.append(practica()); }
+      if(x.ok){ const fin=x.real+r.choque+r.penal; bigV.textContent=mmssd(fin); bigK.textContent= tardio? 'Tu tiempo final' : 'Tu tiempo final · oficial ✓'; ul.firstChild.lastChild.textContent=mmssd(x.real);
+        rs.textContent= tardio? `Arrancaste después del cierre (${horaTxt(CIERRE)}): este tiempo no cuenta` : '✓ ¡Listo! Ya estás en el ranking'; if(tardio) rs.className='rank-st bad';
+        if(multi&&!tardio){ const k='dsc-mejor|'+FTAG()+'|'+RUN.jid+'|'+MODE; let mj=null; try{ mj=parseFloat(localStorage.getItem(k)); }catch(e){}
+          if(!(mj>0)||fin<mj){ try{ localStorage.setItem(k,String(fin)); }catch(e){} mejorEl.textContent= mj>0? `🎉 ¡Mejoraste! Antes tenías ${mmssd(mj)}` : '🎉 ¡Es tu mejor tiempo!'; }
+          else mejorEl.textContent=`Tu mejor tiempo sigue siendo ${mmssd(mj)}. ¡Reintentá y bajalo!`; }
+        if(FASE==='fiesta') c.append(practica()); }
       else { rs.className='rank-st bad'; rs.textContent=x.msg; rs.onclick=()=>{ rs.onclick=null; send(); }; } }; send(); }
+  if(multi){ const rb=el('button','btn gold','🔁 Reintentar'), rm=el('p','err'); c.append(rb,rm);
+    rb.onclick=async()=>{ rb.disabled=true; rb.textContent='Preparando…'; rm.textContent=''; await refrescarEstado();
+      if(cerrado()){ rm.textContent=MSG_CERRADO(); rb.textContent='🔁 Reintentar'; return; }
+      if(!PIN){ $('#final').hidden=true; $('#start').hidden=false; $('#s-resume').hidden=true; setupStart(); $('#s-err').textContent='Para reintentar, poné de nuevo los 4 números de tu DNI.'; camSnap=true; return; }
+      const x=await crearCarrera(PIN); if(!x.ok){ rm.textContent=x.msg; rb.disabled=false; rb.textContent='🔁 Reintentar'; return; }
+      $('#final').hidden=true; startGame(0); }; }
   function practica(){ const b=el('button','btn','Jugar otra vez (práctica, no cuenta)'); b.onclick=()=>{ RUN=null; startGame(0); }; return b; }
   if(!RUN&&FASE==='fiesta') c.append(practica());
-  else if(!RUN||FASE!=='fiesta'){ const b=el('button','btn primary','Jugar de nuevo'); b.onclick=()=>{ RUN=null; clearRun(); ME=null; $('#s-sel-x').click(); $('#final').hidden=true; $('#start').hidden=false; $('#s-resume').hidden=true; camSnap=true; }; c.append(b); } $('#final').hidden=false; beep(660,.1); setTimeout(()=>beep(880,.1),120); setTimeout(()=>beep(1320,.2),240); }
+  else if(!RUN||FASE!=='fiesta'){ const b=el('button', multi? 'btn' : 'btn primary', multi? 'Cambiar de modo o de jugador' : 'Jugar de nuevo'); b.onclick=()=>{ RUN=null; clearRun(); ME=null; $('#s-sel-x').click(); $('#final').hidden=true; $('#start').hidden=false; $('#s-resume').hidden=true; camSnap=true; }; c.append(b); } $('#final').hidden=false; beep(660,.1); setTimeout(()=>beep(880,.1),120); setTimeout(()=>beep(1320,.2),240); }
 
 /* ===== HUD ===== */
 let hudT=0, miniT=0;

@@ -65,11 +65,15 @@ label{display:block;font-size:14px;color:var(--muted);margin-top:10px}
     </div>
 
     <div class="box">
-      <h2>4 · Etapa</h2>
+      <h2>4 · Etapa y horario de cierre</h2>
       <p>Etapa actual: <span id="fase-tag" class="tag no">—</span></p>
-      <p class="note">En <b>BETA</b> cada uno juega las veces que quiera. En <b>FIESTA</b> hay una sola partida oficial por persona y el ranking pasa a ser el oficial. Vale para los dos juegos.</p>
-      <div class="row"><button id="f-beta">Poner en BETA</button><button class="warn" id="f-fiesta">Poner en FIESTA</button></div>
+      <p class="note"><b>PRUEBA</b>: para probar antes de la fiesta (el ranking dice "BETA"). <b>FIESTA</b>: cada uno juega todas las veces que quiera y en el ranking queda su mejor tiempo. Antes de arrancar la fiesta, borrá las partidas de prueba (cuadro 6).</p>
+      <div class="row"><button id="f-beta">Poner en PRUEBA</button><button class="warn" id="f-libre">Arrancar la FIESTA</button></div>
       <p id="fase-st" class="st"></p>
+      <p style="margin-top:16px">Cierre: <span id="cierre-tag" class="tag no">sin cierre</span></p>
+      <p class="note">A esa hora ya no se puede arrancar una partida. Las que arrancaron antes pueden terminar y cuentan; las que arrancan después, no cuentan.</p>
+      <div class="row"><input id="ci-hora" type="time" style="width:150px"><button id="ci-go">Guardar cierre</button><button class="warn" id="ci-ya">Cerrar ahora</button><button class="sec" id="ci-no">Sacar el cierre</button></div>
+      <p id="cierre-st" class="st"></p>
     </div>
 
     <div class="box">
@@ -84,11 +88,11 @@ label{display:block;font-size:14px;color:var(--muted);margin-top:10px}
     <div class="box">
       <h2>6 · Partidas del juego de la calle</h2>
       <p id="cnt" class="st"></p>
-      <p><b>Liberar a una persona</b> (si se le cortó la partida oficial y querés que juegue de nuevo):</p>
+      <p><b>Liberar a una persona</b> (solo para el modo viejo de una sola partida; con reintentos no hace falta):</p>
       <input id="l-q" style="width:100%" placeholder="Buscá el nombre" autocomplete="off">
       <div class="res" id="l-res"></div>
       <p id="l-st" class="st"></p>
-      <div class="row"><button class="sec" id="b-del">Borrar las partidas de prueba (beta) de la calle</button></div>
+      <div class="row"><button class="sec" id="b-del">Borrar las partidas de la calle (prueba, o fiesta con reintentos)</button></div>
       <p id="b-st" class="st"></p>
     </div>
   </div>
@@ -114,11 +118,14 @@ try{
   firebase.initializeApp(firebaseConfig); db=firebase.firestore(); auth=firebase.auth();
 }catch(e){ say('#login-st',e.message,true); }
 const D=p=>db.doc(p);
+let EST={};
+const fechaTxt=ms=>{ const d=new Date(ms); return d.toLocaleDateString('es-AR',{weekday:'long',day:'2-digit',month:'2-digit'})+' a las '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
 async function cargarEstado(){ try{ const [e,l]=await Promise.all([D('config/estado').get(),D('config/lista').get()]);
-    const f=e.exists? e.data().fase : null; const t=$('#fase-tag'); t.textContent= f==='fiesta'?'FIESTA':f==='beta'?'BETA':'sin preparar'; t.className='tag'+(f?'':' no');
+    EST=e.exists? e.data() : {}; const f=EST.fase||null; const t=$('#fase-tag'); t.textContent= f==='fiesta'?'FIESTA (una sola partida)' : f==='beta'&&EST.libre? 'FIESTA (reintentos libres)' : f==='beta'?'PRUEBA':'sin preparar'; t.className='tag'+(f?'':' no');
+    const ci=EST.cierre&&EST.cierre.toMillis? EST.cierre.toMillis() : null, ct=$('#cierre-tag'); ct.textContent= ci==null&&!EST.cerrado? 'sin cierre' : EST.cerrado||Date.now()>ci? 'CERRADO'+(ci!=null?' desde el '+fechaTxt(ci):'') : 'cierra el '+fechaTxt(ci); ct.className='tag'+(ci==null&&!EST.cerrado?' no':'');
     LISTA= l.exists&&Array.isArray(l.data().lista)? l.data().lista : [];
     const [rb,rf]=await Promise.all([db.collection('ranking_calle_beta').get(),db.collection('ranking_calle').get()]);
-    say('#cnt',`Lista: ${LISTA.length} personas · Partidas de prueba (beta): ${rb.size} · Partidas oficiales (fiesta): ${rf.size}`);
+    say('#cnt',`Lista: ${LISTA.length} personas · Partidas ${EST.libre?'de la fiesta (con reintentos)':'de prueba'}: ${rb.size} · Partidas del modo de una sola vez: ${rf.size}`);
   }catch(e){ say('#cnt',errTxt(e),true); } }
 async function asegurarEstado(){ const r=D('config/estado'); const s=await r.get(); if(!s.exists) await r.set({fase:'beta',minSeg:120}); }
 if(auth){
@@ -171,9 +178,16 @@ $('#c-pin').oninput=()=>{ $('#c-pin').value=$('#c-pin').value.replace(/\D/g,'');
 $('#c-go').onclick=async()=>{ const pin=$('#c-pin').value; if(pin.length<6) return say('#c-st','Tiene que tener 6 números o más.',true);
   try{ await D('privado/comodin').set({pin}); $('#c-pin').value=''; say('#c-st','✓ Comodín guardado. Anotalo: por seguridad no se vuelve a mostrar.'); }catch(e){ say('#c-st',errTxt(e),true); } };
 
-async function ponerFase(f){ try{ await asegurarEstado(); await D('config/estado').set({fase:f},{merge:true}); say('#fase-st','✓ Etapa cambiada a '+f.toUpperCase()+'.'); cargarEstado(); }catch(e){ say('#fase-st',errTxt(e),true); } }
-$('#f-beta').onclick=()=>ponerFase('beta');
-$('#f-fiesta').onclick=()=>{ if(confirm('¿Pasar a FIESTA? Desde ahora cada uno tiene una sola partida oficial.')) ponerFase('fiesta'); };
+async function ponerFase(f,libre){ try{ await asegurarEstado(); await D('config/estado').set({fase:f,libre:!!libre},{merge:true}); say('#fase-st','✓ Etapa: '+(libre?'FIESTA (reintentos libres)':'PRUEBA')+'.'); cargarEstado(); }catch(e){ say('#fase-st',errTxt(e),true); } }
+$('#f-beta').onclick=()=>{ if(EST.libre&&!confirm('¿Volver a PRUEBA? El ranking vuelve a decir "BETA" (las partidas no se borran).')) return; ponerFase('beta',false); };
+$('#f-libre').onclick=()=>{ if(confirm('¿Arrancar la FIESTA?\n\nCada uno juega las veces que quiera y en el ranking queda su mejor tiempo.\n¿Ya borraste las partidas de prueba (cuadro 6)?')) ponerFase('beta',true); };
+// Horario de cierre
+async function ponerCierre(v,msg){ try{ await asegurarEstado(); await D('config/estado').set(v,{merge:true}); say('#cierre-st',msg); cargarEstado(); }catch(e){ say('#cierre-st',errTxt(e),true); } }
+$('#ci-go').onclick=()=>{ const v=$('#ci-hora').value; if(!/^\d{2}:\d{2}$/.test(v)) return say('#cierre-st','Elegí la hora del cierre.',true);
+  const [h,m]=v.split(':').map(Number), d=new Date(); d.setHours(h,m,0,0); if(d.getTime()<Date.now()-5*60e3) d.setDate(d.getDate()+1);   // si la hora ya pasó hoy, es la de mañana (ej.: 00:30)
+  if(!confirm('¿El juego cierra el '+fechaTxt(d.getTime())+'?')) return; ponerCierre({cierre:firebase.firestore.Timestamp.fromDate(d),cerrado:false},'✓ Cierre guardado: '+fechaTxt(d.getTime())+'.'); };
+$('#ci-ya').onclick=()=>{ if(confirm('¿Cerrar el juego AHORA? Nadie más puede arrancar una partida (las que están en curso pueden terminar).')) ponerCierre({cierre:firebase.firestore.FieldValue.serverTimestamp(),cerrado:true},'✓ Juego cerrado.'); };
+$('#ci-no').onclick=()=>{ if(confirm('¿Sacar el cierre? Se puede volver a jugar sin límite de hora.')) ponerCierre({cierre:firebase.firestore.FieldValue.delete(),cerrado:firebase.firestore.FieldValue.delete()},'✓ Sin cierre.'); };
 
 $('#p-dni').oninput=()=>{ $('#p-dni').value=$('#p-dni').value.replace(/\D/g,'').slice(0,4); };
 $('#p-go').onclick=async()=>{ const nombre=$('#p-nom').value.trim(), real=$('#p-real').value.trim()||nombre, pin=$('#p-dni').value;
@@ -192,9 +206,10 @@ $('#l-q').oninput=()=>{ const q=norm($('#l-q').value), R=$('#l-res'); R.replaceC
       try{ const bt=db.batch(); ['carreras_calle','inicios_calle','ranking_calle'].forEach(c=>bt.delete(D(c+'/'+p.id))); await bt.commit(); say('#l-st','✓ '+p.nombre+' puede volver a jugar.'); R.replaceChildren(); $('#l-q').value=''; cargarEstado(); }
       catch(e){ say('#l-st',errTxt(e),true); } }; R.append(b); }); };
 
-$('#b-del').onclick=async()=>{ if(!confirm('¿Borrar todas las partidas de prueba (beta) del juego de la calle? Las oficiales no se tocan.')) return; say('#b-st','Borrando…');
+$('#b-del').onclick=async()=>{ if(EST.libre){ if(!confirm('¡OJO! Estás en FIESTA: esto BORRA EL RANKING DE LA FIESTA.\n\n¿Seguro que querés borrarlo?')) return; if(!confirm('Última confirmación: ¿borrar todas las partidas de la fiesta?')) return; }
+  else if(!confirm('¿Borrar todas las partidas de prueba del juego de la calle?')) return; say('#b-st','Borrando…');
   try{ let n=0; for(const c of ['ranking_calle_beta','inicios_calle_beta','carreras_calle_beta']){ const s=await db.collection(c).get(); for(let i=0;i<s.docs.length;i+=400){ const b=db.batch(); s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref)); await b.commit(); } if(c==='ranking_calle_beta') n=s.size; }
-    say('#b-st',`✓ Borradas ${n} partidas de prueba.`); cargarEstado(); }
+    say('#b-st',`✓ Borradas ${n} partidas.`); cargarEstado(); }
   catch(e){ say('#b-st',errTxt(e),true); } };
 </script>
 </body>

@@ -50,6 +50,7 @@ tr.new td{animation:flash 3s}
 .url{font-family:var(--mono);font-size:12px;color:var(--muted);word-break:break-all;margin-top:8px}
 .last{font-size:15px;line-height:1.4}
 .hint{font-size:13px;color:var(--muted);line-height:1.5;margin:0}
+.cierre .v{color:var(--gold)}.cierre.off{border-color:var(--gold);background:#3a2a00}.cierre.off .v{font-size:30px}
 .fase{display:inline-block;margin-left:10px;background:var(--gold);color:var(--blue);border-radius:999px;padding:3px 10px;font-weight:900;letter-spacing:.08em}
 .fase[hidden]{display:none}
 .err{color:#ffb3c2}
@@ -68,9 +69,10 @@ tr.new td{animation:flash 3s}
   </main>
   <aside class="side">
     <div class="box"><div class="k">¡Escaneá y jugá!</div><div id="qr"></div><div class="url" id="url"></div></div>
+    <div class="box cierre" id="cierre-box" hidden><div class="k" id="cierre-k">Se puede jugar hasta</div><div class="v" id="cierre-v">--:--</div></div>
     <div class="box"><div class="k">Jugaron</div><div class="v" id="count">0</div></div>
     <div class="box"><div class="k">Último en llegar</div><div class="last" id="last">—</div></div>
-    <p class="hint">Gana el menor <b>tiempo final</b>: tiempo real + 0,5 s por cada punto no logrado en los juegos + 5 s por cada choque.</p>
+    <p class="hint">Gana el menor <b>tiempo final</b>: tiempo real + 0,5 s por cada punto no logrado en los juegos + 5 s por cada choque.<span id="hint-multi" hidden> Se puede jugar varias veces: queda el mejor tiempo de cada uno.</span></p>
   </aside>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -97,23 +99,38 @@ function renderCol(modo,rows){
   rows.slice(3,15).forEach((r,j)=>{ const tr=document.createElement('tr'); if(prev.size&&!prev.has(r.id)) tr.className='new';
     tr.innerHTML=`<td class="n">${j+4}°</td><td>${esc(r.nombre)}</td><td class="t">${fmt(r.final)}</td>`; L.append(tr); });
 }
+// Etapa: 'beta' = partidas libres (prueba, o fiesta con reintentos si libre=true); 'fiesta' = una partida por persona.
+// cierre: no cuentan las partidas que arrancaron (hora del servidor) después del cierre.
+let EST={fase:null,libre:false,cierre:null,cerrado:false}, DOCS=[];
+const hora=ms=>{ const d=new Date(ms); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
 function render(all,beta){
-  let rows=all.map(calc).filter(Boolean);
-  if(beta){ const best={}; rows.forEach(r=>{ const k=(r.jid||r.nombre)+'|'+r.modo; if(!best[k]||r.final<best[k].final) best[k]=r; }); rows=Object.values(best); }   // en la beta: el mejor tiempo de cada uno por modo
+  let todas=all.map(calc).filter(Boolean);
+  if(EST.cierre!=null) todas=todas.filter(r=>r.t0.toMillis()<=EST.cierre);
+  let rows=todas;
+  if(beta){ const best={}; rows.forEach(r=>{ const k=(r.jid||r.nombre)+'|'+r.modo; if(!best[k]||r.final<best[k].final) best[k]=r; }); rows=Object.values(best); }   // partidas libres: el mejor tiempo de cada uno por modo
   rows.sort((a,b)=>a.final-b.final || (a.t1.toMillis()-b.t1.toMillis()));
   const F=rows.filter(r=>r.modo==='facil'), D=rows.filter(r=>r.modo==='dificil');
   renderCol('facil',F); renderCol('dificil',D);
-  $('#count').textContent=rows.length;
-  const newest=[...rows].sort((a,b)=>b.t1.toMillis()-a.t1.toMillis())[0];
-  if(newest){ const lista=newest.modo==='facil'?F:D; $('#last').innerHTML=`<b>${esc(newest.nombre)}</b><br>${fmt(newest.final)} · ${newest.modo==='facil'?'Fácil':'Difícil'} · puesto ${lista.indexOf(newest)+1}°`; } else $('#last').textContent='—';
+  $('#count').textContent=new Set(rows.map(r=>r.jid||r.nombre)).size;
+  const newest=[...todas].sort((a,b)=>b.t1.toMillis()-a.t1.toMillis())[0];
+  if(newest){ const lista=newest.modo==='facil'?F:D, k=(newest.jid||newest.nombre)+'|'+newest.modo, suya=lista.find(r=>(r.jid||r.nombre)+'|'+r.modo===k);
+    const extra= suya&&suya!==newest? ` · su mejor: ${fmt(suya.final)}` : '';
+    $('#last').innerHTML=`<b>${esc(newest.nombre)}</b><br>${fmt(newest.final)} · ${newest.modo==='facil'?'Fácil':'Difícil'} · puesto ${lista.indexOf(suya)+1}°${extra}`; } else $('#last').textContent='—';
   prev=new Set(rows.map(r=>r.id));
 }
+function pintarEtapa(){ const multi=EST.fase==='beta';
+  $('#fase').hidden= !(EST.fase==='beta'&&!EST.libre); $('#hint-multi').hidden=!multi;
+  const B=$('#cierre-box'); B.hidden= EST.cierre==null&&!EST.cerrado;
+  if(!B.hidden){ const off=EST.cerrado||Date.now()>EST.cierre; B.classList.toggle('off',off); $('#cierre-k').textContent= off? 'Juego cerrado' : 'Se puede jugar hasta'; $('#cierre-v').textContent= off? '🏁 ¡Ganadores!' : hora(EST.cierre)+' h'; } }
+setInterval(pintarEtapa,10000);
 function showErr(m){ $('#err').hidden=false; $('#err').textContent=m; }
 try{
   if(!window.firebaseConfig||String(firebaseConfig.projectId).includes('PEGAR')) throw new Error('Falta configurar firebase-config.js');
   firebase.initializeApp(firebaseConfig); const db=firebase.firestore(); let off=null, fase=null;
-  db.collection('config').doc('estado').onSnapshot(sn=>{ const f= sn.exists&&sn.data().fase==='fiesta'? 'fiesta' : 'beta'; if(f===fase) return; fase=f; $('#fase').hidden= f!=='beta'; prev=new Set();
-    if(off) off(); off=db.collection(f==='fiesta'?'ranking_calle':'ranking_calle_beta').onSnapshot(snap=>{ $('#err').hidden=true; render(snap.docs.map(d=>({id:d.id,...d.data()})), f==='beta'); }, e=>showErr('Error leyendo el ranking: '+e.message)); },
+  db.collection('config').doc('estado').onSnapshot(sn=>{ const d=sn.exists? sn.data() : {}; const f= d.fase==='fiesta'? 'fiesta' : 'beta';
+    EST={fase:f, libre: d.libre===true, cierre: d.cierre&&d.cierre.toMillis? d.cierre.toMillis() : null, cerrado: d.cerrado===true}; pintarEtapa();
+    if(f===fase){ render(DOCS,f==='beta'); return; } fase=f; prev=new Set(); DOCS=[];
+    if(off) off(); off=db.collection(f==='fiesta'?'ranking_calle':'ranking_calle_beta').onSnapshot(snap=>{ $('#err').hidden=true; DOCS=snap.docs.map(d=>({id:d.id,...d.data()})); render(DOCS, f==='beta'); }, e=>showErr('Error leyendo el ranking: '+e.message)); },
     e=>showErr('Error leyendo la etapa: '+e.message));
 }catch(e){ showErr(e.message); render([],false); }
 </script>
