@@ -50,6 +50,8 @@ label{display:block;font-size:14px;color:var(--muted);margin-top:10px}
       <h2>2 · Jugadores y DNI</h2>
       <p>Elegí el archivo <b>jugadores-dni.csv</b> desde tu compu. El archivo se lee acá, en tu navegador, y va directo a la parte privada de Firebase.</p>
       <input type="file" id="csv" accept=".csv,text/csv,text/plain">
+      <label style="color:#fff;font-size:15px"><input type="checkbox" id="csv-sumar" checked style="width:20px;height:20px;vertical-align:middle;margin-right:6px">Sumar a la lista: agrega o corrige solo a los del archivo y <b>no borra a los demás</b></label>
+      <p class="note">Destildalo solo si el archivo tiene a <b>todos</b>: en ese caso la lista queda igual al archivo.</p>
       <p id="csv-st" class="st"></p>
       <div class="row"><button id="csv-go" disabled>Cargar jugadores</button></div>
       <p class="note">Si alguien no tiene DNI en el archivo, igual aparece en la lista y entra con el comodín.</p>
@@ -138,17 +140,28 @@ function parseCSV(txt){ txt=txt.replace(/^﻿/,''); const lines=txt.split(/\r?\n
   const I={id:ix('id'),nombre:ix('nombre'),real:ix('real'),codigo:ix('codigo'),dni:ix('dni')};
   const seen=new Set(), out=[];
   for(const r of rows){ const nombre=(r[I.nombre]||'').trim(); if(!nombre) continue;
-    let id=(I.id>=0&&r[I.id]||'').trim().replace(/[\/\s]+/g,'-'); if(!id) id=slug(nombre); while(seen.has(id)) id+='-2'; seen.add(id);
+    let id=(I.id>=0&&r[I.id]||'').trim().replace(/[\/\s]+/g,'-'); const idDado=!!id; if(!id) id=slug(nombre); while(seen.has(id)) id+='-2'; seen.add(id);
     const dig=String(I.dni>=0? r[I.dni]||'' : '').replace(/\D/g,''); const pin=dig.length>=4? dig.slice(-4) : '';
-    out.push({id,nombre,real:(I.real>=0&&r[I.real]||nombre).trim(),codigo:(I.codigo>=0&&r[I.codigo]||'').trim(),pin}); }
+    out.push({id,idDado,nombre,real:(I.real>=0&&r[I.real]||nombre).trim(),codigo:(I.codigo>=0&&r[I.codigo]||'').trim(),pin}); }
   return out; }
+// Suma las filas del archivo a la lista que ya está: si la persona existe (mismo id, nombre o nombre real) la corrige; si no, la agrega.
+function mezclar(lista,filas){ lista=lista.map(x=>Object.assign({},x)); const ops=[]; let nuevos=0, corregidos=0;
+  for(const x of filas){ let p=(x.idDado&&lista.find(y=>y.id===x.id))||lista.find(y=>norm(y.nombre)===norm(x.nombre)||norm(y.real)===norm(x.real));
+    if(!p){ let id=x.id; while(lista.some(y=>y.id===id)) id+='-2'; p={id,nombre:x.nombre,real:x.real,codigo:x.codigo||''}; lista.push(p); nuevos++; }
+    else { p.nombre=x.nombre; p.real=x.real; if(x.codigo) p.codigo=x.codigo; corregidos++; }
+    ops.push(['jugadores/'+p.id,{nombre:p.nombre,real:p.real,codigo:p.codigo||''}]); if(x.pin) ops.push(['pines/'+p.id,{pin:x.pin}]); }
+  return {lista,ops,nuevos,corregidos}; }
 $('#csv').onchange=async()=>{ const f=$('#csv').files[0]; FILAS=null; $('#csv-go').disabled=true; if(!f) return;
   try{ FILAS=parseCSV(await f.text()); const sin=FILAS.filter(x=>!x.pin).length;
     say('#csv-st',`${FILAS.length} personas en el archivo · ${FILAS.length-sin} con DNI · ${sin} sin DNI (entran con el comodín)`); $('#csv-go').disabled=!FILAS.length; }
   catch(e){ say('#csv-st','No pude leer el archivo: '+e.message,true); } };
 async function escribir(ops){ for(let i=0;i<ops.length;i+=400){ const b=db.batch(); ops.slice(i,i+400).forEach(([p,d])=>b.set(D(p),d)); await b.commit(); } }
 $('#csv-go').onclick=async()=>{ if(!FILAS) return; $('#csv-go').disabled=true; say('#csv-st','Cargando…');
-  try{ await asegurarEstado(); const ops=[];
+  try{ await asegurarEstado();
+    if($('#csv-sumar').checked){ const l=await D('config/lista').get(); const antes=l.exists&&Array.isArray(l.data().lista)? l.data().lista : [];
+      const m=mezclar(antes,FILAS); await escribir(m.ops); await D('config/lista').set({lista:m.lista});
+      say('#csv-st',`✓ Listo: ${m.nuevos} agregadas y ${m.corregidos} corregidas. La lista ahora tiene ${m.lista.length} personas.`); $('#csv').value=''; FILAS=null; cargarEstado(); return; }
+    const ops=[];
     for(const x of FILAS){ ops.push(['jugadores/'+x.id,{nombre:x.nombre,real:x.real,codigo:x.codigo}]); if(x.pin) ops.push(['pines/'+x.id,{pin:x.pin}]); }
     await escribir(ops); await D('config/lista').set({lista:FILAS.map(x=>({id:x.id,nombre:x.nombre,real:x.real,codigo:x.codigo}))});
     say('#csv-st',`✓ Listo: ${FILAS.length} personas cargadas. Ya pueden entrar al juego con su nombre.`); $('#csv').value=''; FILAS=null; cargarEstado(); }
