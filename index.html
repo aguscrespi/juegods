@@ -362,7 +362,7 @@ const CONFIG={
     // Con cada misión sube de la primera cifra a la segunda: velocidad (crucero→max), velocidad al doblar (giro→giroMax),
     // probabilidad de un auto en doble fila por cuadra (obst→obstMax) y, si no hay doble fila, de autos lentos adelante (trafico→traficoMax)
     // cambio: segundos para cambiar de carril · dist: metros adelante donde aparece el auto en doble fila
-    auto:   { nombre:'Esquivá', crucero:9, max:11.5, giro:6, giroMax:6.6, cambio:.35, obst:.75, obstMax:.9, trafico:.6, traficoMax:.95, dist:18 },
+    auto:   { nombre:'Esquivá', crucero:13, max:15.5, giro:8, giroMax:9, acel:7, cambio:.35, obst:.75, obstMax:.9, trafico:.6, traficoMax:.95, dist:18 },
     facil:  { nombre:'Fácil',   crucero:8.5, giro:5.5 },
     dificil:{ nombre:'Difícil', max:16, acel:5, freno:12, giro:8, choque:5 }
   },
@@ -1556,17 +1556,17 @@ function updatePlayer(dt){ const M=CONFIG.modos[MODE], st=curStop(); let ah= st&
   const goTurn= queued==='L'||queued==='R' || (P.turn&&P.turn.m!=='S');
   let ahead=99; if(!P.turn) for(const V of NPC){ if(V.v<.5) continue; const dx=V.x-P.x, dz=V.z-P.z, f=dx*P.hx+dz*P.hz, lat=Math.abs(-dx*P.hz+dz*P.hx); if(f>0&&f<ahead&&lat<1.9&&(V.hx*P.hx+V.hz*P.hz)>.3) ahead=f; }
   if(MODE==='auto'){ const cru=entre(M.crucero,M.max), gir=entre(M.giro,M.giroMax), C=vecinos(); let vt=cru; if(P.turn&&P.turn.m!=='S') vt=gir;
-    const vaDoblar= !P.turn&&plan&&!plan.direct&&plan.rec&&plan.rec!=='S'; if(vaDoblar) vt=Math.min(vt,Math.sqrt(gir*gir+2*4*Math.max(0,distLine)));
-    if(ah>=0) vt=Math.min(vt,Math.max(1.4,Math.sqrt(2*3.5*ah)));
+    const vaDoblar= !P.turn&&plan&&!plan.direct&&plan.rec&&plan.rec!=='S'; if(vaDoblar) vt=Math.min(vt,Math.sqrt(gir*gir+2*7*Math.max(0,distLine)));
+    if(ah>=0) vt=Math.min(vt,Math.max(2,Math.sqrt(2*6*ah)));   // frena más tarde antes de la parada
     // si no hay por dónde esquivar (el otro carril ocupado, o mientras dobla), sigue al de adelante sin chocarlo
     const sinCambio=!!P.turn;
-    const trabado= !!C.adel&&C.fa<24&&(sinCambio||C.ocupado(-P.laneT,-6,C.fa+5));
+    const trabado= !!C.adel&&C.fa<30&&(sinCambio||C.ocupado(-P.laneT,-6,C.fa+5));
     if(trabado) vt=Math.min(vt,C.adel.v+Math.sqrt(2*6*Math.max(0,C.fa-6.5))); TRABADO=trabado&&!sinCambio;
     if(frenoT>0){ frenoT-=dt; vt=0; }
     if(vt<.5&&frenoT<=0&&ah<0){ P.quieto=(P.quieto||0)+dt; if(P.quieto>3){ P.quieto=0; NPC.forEach(V=>{ if(Math.hypot(V.x-P.x,V.z-P.z)<16) V.ghost=Math.max(V.ghost,2.5); }); } } else P.quieto=0;   // nunca se queda trabado para siempre
-    P.v+=clamp(vt-P.v,-14*dt,4*dt);
+    P.v+=clamp(vt-P.v,-14*dt,(M.acel||4)*dt);
     const sp=2/M.cambio; P.off+=clamp(P.laneT-P.off,-sp*dt,sp*dt);
-    const pel= !!C.adel&&C.fa>2&&C.fa<30&&!trabado;
+    const pel= !!C.adel&&C.fa>2&&C.fa<38&&!trabado;
     if(pel&&!PELIGRO){ beep(990,.08,'square',.05); setTimeout(()=>beep(990,.08,'square',.05),140); } PELIGRO=pel; }
   else if(MODE==='facil'){ let vt=M.crucero; if(P.turn&&P.turn.m!=='S') vt=M.giro;
     if(!P.turn){ if(!willGo) vt=Math.min(vt,Math.max(.8,Math.sqrt(2*4*Math.max(0,distLine)))); else if(goTurn) vt=Math.min(vt,Math.sqrt(M.giro*M.giro+2*4*Math.max(0,distLine))); }
