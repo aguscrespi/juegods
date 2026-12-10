@@ -359,7 +359,7 @@ const CONFIG={
     // Con cada misión sube de la primera cifra a la segunda: velocidad (crucero→max), velocidad al doblar (giro→giroMax),
     // probabilidad de un auto en doble fila por cuadra (obst→obstMax) y, si no hay doble fila, de autos lentos adelante (trafico→traficoMax)
     // cambio: segundos para cambiar de carril · dist: metros adelante donde aparece el auto en doble fila
-    auto:   { nombre:'Esquivá', crucero:7.5, max:11, giro:5.5, giroMax:6.3, cambio:.35, obst:.6, obstMax:.85, trafico:.45, traficoMax:.95, dist:18 },
+    auto:   { nombre:'Esquivá', crucero:9, max:11.5, giro:6, giroMax:6.6, cambio:.35, obst:.75, obstMax:.9, trafico:.6, traficoMax:.95, dist:18 },
     facil:  { nombre:'Fácil',   crucero:8.5, giro:5.5 },
     dificil:{ nombre:'Difícil', max:16, acel:5, freno:12, giro:8, choque:5 }
   },
@@ -618,7 +618,8 @@ function mkVeh(ai,aj,d,s){ return { ai,aj,d,s,turn:null,v:0,x:0,z:0,hx:1,hz:0,wa
 function pose(V){
   if(V.turn){ const T=V.turn, L=T.lut, n=L.length-1, dd=T.t*T.len; let i=1; while(i<n&&L[i]<dd) i++; const a=L[i-1], b=L[i], t=Math.min(1,(i-1+(b>a? (dd-a)/(b-a) : 0))/n), u=1-t;
     V.x=u*u*u*T.p0x+3*u*u*t*T.c1x+3*u*t*t*T.c2x+t*t*t*T.p2x; V.z=u*u*u*T.p0z+3*u*u*t*T.c1z+3*u*t*t*T.c2z+t*t*t*T.p2z;
-    const hx=3*u*u*(T.c1x-T.p0x)+6*u*t*(T.c2x-T.c1x)+3*t*t*(T.p2x-T.c2x), hz=3*u*u*(T.c1z-T.p0z)+6*u*t*(T.c2z-T.c1z)+3*t*t*(T.p2z-T.c2z), l=Math.hypot(hx,hz); if(l>1e-6){ V.hx=hx/l; V.hz=hz/l; } }
+    const hx=3*u*u*(T.c1x-T.p0x)+6*u*t*(T.c2x-T.c1x)+3*t*t*(T.p2x-T.c2x), hz=3*u*u*(T.c1z-T.p0z)+6*u*t*(T.c2z-T.c1z)+3*t*t*(T.p2z-T.c2z), l=Math.hypot(hx,hz); if(l>1e-6){ V.hx=hx/l; V.hz=hz/l; }
+    if(V===P&&T.oIni!=null){ const o=(P.off-(T.oIni+(T.oFin-T.oIni)*t))*LANE; V.x+=-V.hz*o; V.z+=V.hx*o; } }   // si cambiás de carril mientras doblás, la curva se corre
   else { const D=DIRS[V.d], Rr=DIRS[rightOf(V.d)], o=(V.off==null?1:V.off)*LANE; V.x=V.ai*S+D[0]*V.s+Rr[0]*o; V.z=V.aj*S+D[1]*V.s+Rr[1]*o; V.hx=D[0]; V.hz=D[1]; } }
 /* Doblar: curva cúbica que se recorre a velocidad pareja. La camioneta del jugador (V.ext>0) arranca a doblar
    GIRO_EXT metros antes de la esquina y termina GIRO_EXT metros después: la curva es más abierta y el giro entra y sale de a poco */
@@ -629,10 +630,10 @@ function startTurn(V,m){ const d=V.d, d2=turnDir(d,m), bi=V.ai+DIRS[d][0], bj=V.
   let h1,h2; if(m==='S'){ h1=h2=Math.hypot(p2x-p0x,p2z-p0z)/3; } else { const qx=Bx+r1[0]*o+r2[0]*o2, qz=Bz+r1[1]*o+r2[1]*o2, k=e? GIRO_K : 2/3; h1=k*Math.hypot(qx-p0x,qz-p0z); h2=k*Math.hypot(p2x-qx,p2z-qz); }
   const c1x=p0x+D1[0]*h1, c1z=p0z+D1[1]*h1, c2x=p2x-D2[0]*h2, c2z=p2z-D2[1]*h2;
   const NL=16, lut=new Float32Array(NL+1); let px=p0x, pz=p0z; for(let k=1;k<=NL;k++){ const t=k/NL,u=1-t, x=u*u*u*p0x+3*u*u*t*c1x+3*u*t*t*c2x+t*t*t*p2x, z=u*u*u*p0z+3*u*u*t*c1z+3*u*t*t*c2z+t*t*t*p2z; lut[k]=lut[k-1]+Math.hypot(x-px,z-pz); px=x; pz=z; }
-  V.turn={p0x,p0z,c1x,c1z,c2x,c2z,p2x,p2z,lut,len:Math.max(lut[NL],.5),t:0,bi,bj,d2,m,e}; }
+  V.turn={p0x,p0z,c1x,c1z,c2x,c2z,p2x,p2z,lut,len:Math.max(lut[NL],.5),t:0,bi,bj,d2,m,e,oIni:V.off==null?1:V.off,oFin:V.off2==null?1:V.off2}; }
 function advance(V,ds){ let g=0;
   while(ds>1e-6&&g++<8){
-    if(V.turn){ const T=V.turn, left=(1-T.t)*T.len; if(ds<left){ T.t+=ds/T.len; ds=0; } else { ds-=left; V.ai=T.bi; V.aj=T.bj; V.d=T.d2; V.s=R+(T.e||0); if(V.off!=null) V.off= V.off2==null? 1 : V.off2; if(V.offT!=null&&V!==P) V.offT=Math.round(V.off)||1; V.turn=null; if(V.onEdge) V.onEdge(); } }
+    if(V.turn){ const T=V.turn, left=(1-T.t)*T.len; if(ds<left){ T.t+=ds/T.len; ds=0; } else { ds-=left; V.ai=T.bi; V.aj=T.bj; V.d=T.d2; V.s=R+(T.e||0); if(V.off!=null&&V!==P) V.off= V.off2==null? 1 : V.off2;   /* la camioneta sigue en el carril que eligió */ if(V.offT!=null&&V!==P) V.offT=Math.round(V.off)||1; V.turn=null; if(V.onEdge) V.onEdge(); } }
     else { const lim=S-R-(V.ext||0); if(V.s+ds<lim){ V.s+=ds; ds=0; } else { ds-=lim-V.s; V.s=lim; const m=V.decide(); if(!m){ V.waiting=true; V.v=0; break; } V.waiting=false; startTurn(V,m); } }
   } pose(V); }
 function stopAhead(V,st){ if(V.turn) return -1; const a=st.a, b=[a[0]+DIRS[st.d][0],a[1]+DIRS[st.d][1]];
@@ -1028,29 +1029,31 @@ function seVe(x,z){ const d=Math.hypot(x-camera.position.x,z-camera.position.z);
   const hx=Math.sin(yawSm), hz=Math.cos(yawSm), lat=(px,pz)=>Math.abs(-(px-P.x)*hz+(pz-P.z)*hx);
   if(lat(x,z)<9) return true;                                                          // sobre tu misma calle
   const nx=Math.round(x/S)*S, nz=Math.round(z/S)*S; return Math.hypot(x-nx,z-nz)<R+10&&lat(nx,nz)<9; }   // cerca de un cruce de tu calle
-function libre(){ let V=null, far=-1; NPC.forEach(W=>{ if(W.obst||W.lento||W.turn||seVe(W.x,W.z)) return; const d=Math.hypot(W.x-P.x,W.z-P.z); if(d>far){ far=d; V=W; } }); return V; }   // un auto que no se ve, para llevarlo a otro lado
+function libre(tapada){ let V=null, far=-1; NPC.forEach(W=>{ if(W.obst||W.lento||W.turn||(!tapada&&seVe(W.x,W.z))) return; const d=Math.hypot(W.x-P.x,W.z-P.z); if(d>far){ far=d; V=W; } }); return V; }   // un auto que no se ve, para llevarlo a otro lado
 const POB=new Set(), clave=(i,j,d)=>i+','+j+','+d, conParada=new Set(Object.values(CONFIG.paradas).flatMap(p=>[clave(p.a[0],p.a[1],p.d),clave(p.a[0]+DIRS[p.d][0],p.a[1]+DIRS[p.d][1],opp(p.d))]));
 function ubicar(V,i,j,d,ss,c,cru){ V.meta=null; V.bloque=clave(i,j,d); V.ai=i; V.aj=j; V.d=d; V.s=ss; V.off=V.off2=V.offT=c; V.turn=null; V.waiting=false; V.cru=cru; V.v=cru; V.ghost=0; V.stuck=0; pose(V); npcPose(V); }
 // Pone autos en las próximas cuadras de tu camino mientras todavía no las ves: en doble fila (quietos) y lentos que van para tu mismo lado
-function poblarRuta(){ if(MODE!=='auto'||!playing||!plan||plan.direct||!plan.pts) return; const M=CONFIG.modos.auto, pr=progreso(), pts=plan.pts;
-  let ocupados=NPC.filter(V=>V.obst||V.lento).length;
-  for(let k=1;k<pts.length-2&&k<=4;k++){ const i=Math.round(pts[k].x/S), j=Math.round(pts[k].z/S), d=dirBetween([i,j],[Math.round(pts[k+1].x/S),Math.round(pts[k+1].z/S)]); if(d<0) continue;
+// tapada=true: la pantalla está cubierta por un cartel, así que se pueden poner autos también en la cuadra en la que estás
+function poblarRuta(tapada){ if(MODE!=='auto'||!playing||!plan||plan.direct||!plan.pts) return; const M=CONFIG.modos.auto, pr=progreso(), pts=plan.pts;
+  let ocupados=NPC.filter(V=>V.obst||V.lento).length; const libre_=()=>libre(tapada);
+  for(let k= tapada? 0 : 1;k<pts.length-2&&k<=4;k++){ let i,j,d,desde=0;
+    if(k===0){ i=P.ai; j=P.aj; d=P.d; desde=P.s+15; } else { i=Math.round(pts[k].x/S); j=Math.round(pts[k].z/S); d=dirBetween([i,j],[Math.round(pts[k+1].x/S),Math.round(pts[k+1].z/S)]); } if(d<0) continue;
     const key=clave(i,j,d); if(POB.has(key)||conParada.has(key)) continue;
-    const D=DIRS[d], Rr=DIRS[rightOf(d)], punto=(ss,c)=>[i*S+D[0]*ss+Rr[0]*c*LANE, j*S+D[1]*ss+Rr[1]*c*LANE], oculto=(ss,c)=>{ const [x,z]=punto(ss,c); return !seVe(x,z); };
-    if(!oculto(R+8,1)||!oculto(R+8,-1)||!oculto(S-R-8,1)||!oculto(S-R-8,-1)){   // la cuadra ya se ve: el auto entra doblando desde la calle de al lado (lo ves llegar)
+    const D=DIRS[d], Rr=DIRS[rightOf(d)], punto=(ss,c)=>[i*S+D[0]*ss+Rr[0]*c*LANE, j*S+D[1]*ss+Rr[1]*c*LANE], oculto=(ss,c)=>{ if(ss<desde||ss>S-R-8) return false; if(tapada) return true; const [x,z]=punto(ss,c); return !seVe(x,z); };
+    if(!tapada&&(!oculto(R+8,1)||!oculto(R+8,-1)||!oculto(S-R-8,1)||!oculto(S-R-8,-1))){   // la cuadra ya se ve: el auto entra doblando desde la calle de al lado (lo ves llegar)
       const dist=(S-P.s)+(k-1)*S; if(dist<40||dist>140) continue; POB.add(key); if(ocupados>=10) continue;
       const fe=[rightOf(d),leftOf(d)].map(dp=>({dp,fi:i-DIRS[dp][0],fj:j-DIRS[dp][1]})).filter(o=>inGrid(o.fi,o.fj)&&manoOK(o.fi,o.fj,o.dp)&&moveOf(o.dp,d));
       for(const o of fe){ const ss=S-R-12, c= nr()<.5? 1 : -1, Dp=DIRS[o.dp], Rp=DIRS[rightOf(o.dp)], x=o.fi*S+Dp[0]*ss+Rp[0]*c*LANE, z=o.fj*S+Dp[1]*ss+Rp[1]*c*LANE; if(seVe(x,z)) continue;
-        const V=libre(); if(!V) break; const parado= nr()<entre(M.obst,M.obstMax);
+        const V=libre_(); if(!V) break; const parado= nr()<entre(M.obst,M.obstMax);
         ubicar(V,o.fi,o.fj,o.dp,ss,c,7); V.meta={i,j,d,m:moveOf(o.dp,d),s:R+12+nr()*8,parado,cru:entre(M.crucero,M.max)*.6}; if(parado) V.obst=false; else V.lento=true; ocupados++; break; }
       continue; }
     POB.add(key);
     if(ocupados<10&&nr()<entre(M.obst,M.obstMax)){   // en doble fila, en cualquiera de los dos carriles
-      const zig= pr>.25&&nr()<.3+.6*pr, c= nr()<.5? 1 : -1, s1= zig? R+9+nr()*3 : R+9+nr()*14, V= oculto(s1,c)? libre() : null; if(V){ V.obst=true; ubicar(V,i,j,d,s1,c,0); ocupados++;
-        if(zig&&oculto(s1+16,-c)){ const W=libre(); if(W){ W.obst=true; ubicar(W,i,j,d,s1+16,-c,0); ocupados++; } } } }   // y otro en el otro carril más adelante: zigzag
+      const zig= pr>.25&&nr()<.3+.6*pr, c= nr()<.5? 1 : -1, s1= Math.max(desde, zig? R+12+nr()*3 : R+12+nr()*12), V= oculto(s1,c)? libre_() : null; if(V){ V.obst=true; ubicar(V,i,j,d,s1,c,0); ocupados++;
+        if(zig&&oculto(s1+16,-c)){ const W=libre_(); if(W){ W.obst=true; ubicar(W,i,j,d,s1+16,-c,0); ocupados++; } } } }   // y otro en el otro carril más adelante: zigzag
     else if(ocupados<10&&nr()<entre(M.trafico,M.traficoMax)){   // si no, lentos que van para tu lado y siguen tu mismo camino
       const n= pr>.35&&nr()<pr? 2 : 1, c0= nr()<.5? 1 : -1, cru=entre(M.crucero,M.max)*.6;   // todos los lentos a la misma velocidad: no se emparejan y siempre hay hueco
-      for(let q=0;q<n;q++){ const ss=R+4+q*12+nr()*3, c=q%2? -c0 : c0; if(!oculto(ss,c)) continue; const W=libre(); if(!W) break; W.lento=true; ubicar(W,i,j,d,ss,c,cru); ocupados++; } } } }
+      for(let q=0;q<n;q++){ const ss=Math.max(desde,R+4)+q*12+nr()*3, c=q%2? -c0 : c0; if(!oculto(ss,c)) continue; const W=libre_(); if(!W) break; W.lento=true; ubicar(W,i,j,d,ss,c,cru); ocupados++; } } } }
 // las cuadras que ya pasaste se pueden volver a poblar más adelante
 function dejarCuadra(i,j,d){ POB.delete(clave(i,j,d)); }
 function liberarObst(V){ if(CALLE_LIBRE&&CALLE_LIBRE.V===V) CALLE_LIBRE=null; V.obst=false; V.cru=6.5+nr()*2.5; spawnNPC(V); V.v=V.cru; V.ghost=0; }
@@ -1059,12 +1062,12 @@ function vecinos(){ const L=[]; for(const V of NPC){ if(V.ghost>0) continue; con
   const C={ ocupante:(c,a,b)=>{ const o=L.find(o=>en(o,c)&&o.f>=a&&o.f<=b); return o||null; } }; C.ocupado=(c,a,b)=>!!C.ocupante(c,a,b);
   let best=null; for(const o of L) if(o.f>1&&en(o,P.laneT)&&(!best||o.f<best.f)) best=o; C.adel=best&&best.V; C.fa=best?best.f:99; return C; }
 let TRABADO=false;
-const zonaEsquina=()=> !!P.turn;   // mientras dobla   // en los últimos 5 m antes de la esquina el auto vuelve solo a su carril
+const zonaEsquina=()=> false;   // ya no hay zona sin cambio de carril: te podés cambiar también mientras doblás
 pose(P);
 const H=()=>CONFIG.historia[mi];
 function curStop(){ if(!playing||mi>=CONFIG.historia.length) return null; return CONFIG.paradas[preCall?'sede':H().parada]; }
 function nextNode(){ if(P.turn){ const T=P.turn; return [T.bi+DIRS[T.d2][0],T.bj+DIRS[T.d2][1],T.d2]; } return [P.ai+DIRS[P.d][0],P.aj+DIRS[P.d][1],P.d]; }
-function replan(){ const st=curStop(); if(!st){ plan=null; chev.count=0; return; } if(P.turn) return; plan=planFromEdge(P.ai,P.aj,P.d,P.s,st); buildChevrons(); refreshTurns(); poblarRuta(); }
+function replan(tapada){ const st=curStop(); if(!st){ plan=null; chev.count=0; return; } if(P.turn) return; plan=planFromEdge(P.ai,P.aj,P.d,P.s,st); buildChevrons(); refreshTurns(); poblarRuta(tapada); }
 function bestHeading(){ const st=curStop(); if(!st) return; if(!manoOK(P.ai+DIRS[P.d][0],P.aj+DIRS[P.d][1],opp(P.d))) return false; const a=planFromEdge(P.ai,P.aj,P.d,P.s,st), b=planFromEdge(P.ai+DIRS[P.d][0],P.aj+DIRS[P.d][1],opp(P.d),S-P.s,st);
   if(b&&a&&b.len+1<a.len){ P.ai+=DIRS[P.d][0]; P.aj+=DIRS[P.d][1]; P.d=opp(P.d); P.s=S-P.s; pose(P); return true; } return false; }
 
@@ -1097,7 +1100,7 @@ function mensaje(quien,texto,fin){ paused=true; gas=brk=false; const hora=new Da
   $('#ph-hora').textContent=hora; const who=el('div','ph-who'); who.append(el('b',null,quien), el('small',null,'en línea')); $('#ph-head').replaceChildren(avatar(quien),who);
   const b=el('div','ph-bub'); b.append(el('span',null,texto), el('small',null,hora+' ✓✓')); $('#ph-chat').replaceChildren(b);
   $('#phone').hidden=false; beep(980,.08,'sine',.05); setTimeout(()=>beep(1180,.08,'sine',.05),120); vibrar([60,60,60]);
-  $('#ph-ok').onclick=()=>{ $('#phone').hidden=true; ensureAudio(); paused=false; replan(); if(fin) fin(); }; }
+  $('#ph-ok').onclick=()=>{ replan(true); $('#phone').hidden=true; ensureAudio(); paused=false; if(fin) fin(); }; }
 let msgT=0; function banner(quien,texto,ms=7500){ const m=$('#msg'); m.replaceChildren(avatar(quien)); const tx=el('div','tx'); tx.append(el('b',null,quien+' te escribió'), el('span',null,texto)); m.append(tx); m.hidden=false; beep(980,.08,'sine',.05); setTimeout(()=>beep(1180,.08,'sine',.05),120);
   clearTimeout(msgT); msgT=setTimeout(()=>m.hidden=true,ms); m.onclick=()=>{ m.hidden=true; }; }
 
@@ -1188,7 +1191,7 @@ function startGame(from,jump,sv){ mi=from; preCall=false; queued=null; t0=0; cra
   $('#start').hidden=true; $('#final').hidden=true; $('#hud').hidden=false; $('#ctl').hidden=false; playing=true; paused=true;
   const st=jump? CONFIG.paradas[CONFIG.historia[from].parada] : sv&&from>0? CONFIG.paradas[CONFIG.historia[from-1].parada] : CONFIG.paradas.sede;
   P.turn=null; P.v=0; if(jump||(sv&&from>0)){ P.ai=st.a[0]; P.aj=st.a[1]; P.d=st.d; P.s=st.t*S; if(!manoOK(P.ai,P.aj,P.d)){ P.ai+=DIRS[st.d][0]; P.aj+=DIRS[st.d][1]; P.d=opp(st.d); P.s=(1-st.t)*S; } } else { P.ai=3; P.aj=3; P.d=0; P.s=CONFIG.paradas.sede.t*S+.5; }
-  pose(P); bestHeading(); setPin(curStop()); showMarks(true); replan(); hud(true); camSnap=true;
+  pose(P); bestHeading(); setPin(curStop()); showMarks(true); replan(true); hud(true); camSnap=true;   /* la pantalla está tapada por los consejos: ya se ponen autos adelante */
   if(sv){ t0=performance.now()-Math.max(0,Date.now()-sv.t0ms); const prev=CONFIG.historia[from-1]||{};
     if(prev.luego==='llamada'){ preCall=true; setPin(curStop()); replan(); const w=()=>{ if(!playing||!preCall) return; if(!$('#tuto').hidden) return setTimeout(w,500); incomingCall(); }; setTimeout(w,2500); }
     if(prev.urgente){ const T=Math.round((plan?plan.len:220)/(MODE==='dificil'?9:6)+12); urg={t0:performance.now(),T,done:false}; $('#urg').hidden=false; $('#pax').hidden=false; } showTuto(false); toast('¡Seguimos! '+H().mision,3200); return; }
@@ -1472,13 +1475,13 @@ function resumenDia(quien,cierre){ const R=CONFIG.resumen, w=el('div','talk resu
   tx.append(el('span','cierre',cierre)); w.append(avatar(quien),tx); return w; }
 function next(){ const h=H(); mi++; queued=null; if(RUN) saveRun({mi,results,crashes}); if(mi>=CONFIG.historia.length) return finish();
   if(h.luego==='llamada'){ preCall=true; setTimeout(()=>{ if(playing&&preCall) incomingCall(); },4200); }
-  if(bestHeading()) camSnap=true; setPin(curStop()); replan(); crashCool=Math.max(crashCool,1.2); paused=false; hud(true);
+  if(bestHeading()) camSnap=true; setPin(curStop()); replan(true); crashCool=Math.max(crashCool,1.2); paused=false; hud(true);
   if(h.despues) setTimeout(()=>{ if(playing) mensaje(h.despues.quien,h.despues.texto); },500);
   if(h.urgente){ const T=Math.round(plan.len/(MODE==='dificil'?9:6)+12); urg={t0:performance.now(),T,done:false}; $('#urg').hidden=false; $('#pax').hidden=false; toast(`¡Urgente! Tenés ${mmss(T)} para llegar`,3200); }
   else toast(H().mision,3000); }
 function incomingCall(){ paused=true; gas=brk=false; const c=$('#call-in'); c.replaceChildren(el('div','eyebrow','Llamada entrante'), el('div','gicon ring','📞'), el('h2',null,'Te llaman de Énfasis'), talk(CONFIG.llamada.quien,CONFIG.llamada.texto,'call'));
   const b=el('button','btn primary','¡Voy para allá!'); c.append(b); $('#call').hidden=false; let rings=0; const ri=setInterval(()=>{ if($('#call').hidden||rings++>6){ clearInterval(ri); return; } beep(440,.3,'sine',.05); setTimeout(()=>beep(554,.3,'sine',.05),350); },1200); beep(440,.3,'sine',.05);
-  b.onclick=()=>{ $('#call').hidden=true; preCall=false; setPin(curStop()); replan(); crashCool=Math.max(crashCool,1.2); paused=false; hud(true); toast(H().mision,3000); }; }
+  b.onclick=()=>{ preCall=false; setPin(curStop()); replan(true); $('#call').hidden=true; crashCool=Math.max(crashCool,1.2); paused=false; hud(true); toast(H().mision,3000); }; }
 function arrive(){ arriving=true; P.v=0; gas=brk=false; beep(880,.1,'triangle'); setTimeout(()=>beep(1180,.14,'triangle'),120); setTimeout(()=>{ arriving=false; openStop(); },450); }
 
 /* ===== final ===== */
