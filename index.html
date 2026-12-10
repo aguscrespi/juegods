@@ -505,7 +505,6 @@ const CONFIG={
       { q:"¿Cuál es el interno de Graciela?", opts:["120","102","210","112"], correct:0 },
       { q:"¿Qué significa la sigla PAMI?", opts:["Programa de Atención Médica Integral","Plan de Asistencia Médica Integral","Programa Argentino de Medicina Integral","Plan de Atención a Mayores Integrado"], correct:0 },
       { q:"¿Cuál es el CUIT de Dar Salud?", opts:["30-71048505-0","30-71048550-0","30-71084505-0","30-71048505-9"], correct:0 },
-      { q:"¿Cuál es la dirección del depósito de Dar Salud?", opts:["Dean Funes 1452","La Rioja 2371","Juan B. Justo esq. Italia","Av. Champagnat 2471"], correct:0 },
       { q:"¿Cuál es el apodo de Jorge Hoffmann?", opts:["Narigón","Máquina sexual","Michael Phelps","Todas son correctas"], correct:3 },
       { q:"¿Qué ID tiene la cama ortopédica en el sistema?", opts:["185","615","784","A78A61"], correct:0 },
       { q:"¿Cuántas sucursales tiene Dar Salud? (sin contar casa central)", opts:["10","4","7","16"], correct:0 },
@@ -520,7 +519,7 @@ const CONFIG={
     datos:[
       { titulo:'Dirección de Dar Salud (sede)', icono:'🏢', mask:'La Rioja ####', resp:'2371' },
       { titulo:'Dirección de Énfasis', icono:'🏥', mask:'Rodríguez Peña ####', resp:'4655' },
-      { titulo:'Dirección del depósito', icono:'📦', mask:'Deán Funes ####', resp:'1452' },
+      { titulo:'ID de la cama ortopédica en el sistema', icono:'🛏️', mask:'ID ###', resp:'185' },
       { titulo:'CUIT de Dar Salud', icono:'🧾', mask:'30-71######-#', resp:'0485050' }
     ],
     // Mapa de Argentina con las sucursales.
@@ -1391,7 +1390,7 @@ const GAMES={
         function marcar(){ tiles.forEach(([c,x])=>{ x.disabled=true; if(c===P) x.classList.add('ok'); }); } }
       siguiente(); } },
   dato:{ nombre:'Completá el dato', icono:'🧾', corto:'Completá el dato',
-    desc:'Completá los datos de la empresa número por número con el teclado: direcciones y el CUIT. Si le errás a un número, te muestro el correcto y ese no suma. Tenés 60 segundos.',
+    desc:'Completá los datos de la empresa número por número con el teclado: direcciones, el CUIT y un ID del sistema. Si le errás a un número, te muestro el correcto y ese no suma. Tenés 60 segundos.',
     run(b,done){ const L=shuffle(CONFIG.contenido.datos), total=L.reduce((a,d)=>a+d.resp.length,0); let li=0, di=0, ok=0, mal=0, over=false, lock=true; const t0=performance.now();
       const tit=el('div','gq dtit'), campo=el('div','dcampo'), nota=el('div','dnota'), tec=el('div','tecl'), prog=el('div','gnote'); const t=timer(b,60,()=>fin()); b.append(tit,campo,nota,tec,prog);
       let cod=null; const ajustar=()=>{ if(!cod) return; let f=32; cod.style.fontSize=f+'px'; while(cod.scrollWidth>campo.clientWidth-12&&f>14){ f--; cod.style.fontSize=f+'px'; } };   // los números siempre en un solo renglón
